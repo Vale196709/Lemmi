@@ -287,7 +287,7 @@
       }
       c.innerHTML = `<div class="table-wrap tab-cal"><table><thead><tr><th>Data e ora</th><th>Tipo</th><th>Grado</th><th>Luogo / collegamento</th><th>Dettagli</th><th>Stato</th><th></th></tr></thead><tbody>
         ${lista.map((t) => {
-          const link = urlSicuro(t.link_online);
+          const link = urlSicuro(L.collegamentoTornata ? L.collegamentoTornata(t) : t.link_online);
           const dove = t.tipo === 'informale'
             ? (link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Apri collegamento</a>` : '<span class="muted">collegamento da indicare</span>')
             : esc(t.luogo || '—');
@@ -300,9 +300,10 @@
             <td>${t.tipo === 'informale' ? '—' : (t.grado ? esc(GRADI[t.grado]) : '<span class="muted">da stabilire</span>')}</td>
             <td>${dove}</td>
             <td>${segni}${segni && extra ? '<br>' : ''}${extra ? `<span class="muted" style="font-size:.85rem">${extra}</span>` : ''}</td>
-            <td>${L.badgeStato(t.stato, STATI[t.stato])}${passata && t.stato === 'programmata' ? '<br><span class="muted t-small">da aggiornare</span>' : ''}</td>
-            <td class="act">${L.wa ? (L.wa.tornate[t.id] = t, L.wa.tornata(t)) : ''} ${puoScrivere() ? `<button class="btn ghost small" data-mod="${esc(t.id)}">Modifica</button>` : ''}</td></tr>`;
+            <td>${L.badgeStato(t.stato, STATI[t.stato])}${L.posta ? '<br>' + L.posta.stato(t) : ''}${passata && t.stato === 'programmata' ? '<br><span class="muted t-small">da aggiornare</span>' : ''}</td>
+            <td class="act">${L.wa ? (L.wa.tornate[t.id] = t, L.wa.tornata(t)) : ''}${L.posta ? (L.posta.tornate[t.id] = t, L.posta.tornata(t)) : ''} ${puoScrivere() ? `<button class="btn ghost small" data-mod="${esc(t.id)}">Modifica</button>` : ''}</td></tr>`;
         }).join('')}</tbody></table></div>`;
+      if (L.posta) L.posta.segnaInviate(c);
       $$('[data-mod]', c).forEach((b) => b.addEventListener('click', () => apriTornata(st.righe.find((x) => x.id === b.dataset.mod))));
       $$('[data-agape]', c).forEach((b) => b.addEventListener('click', () => L.agapi.apri(st.righe.find((x) => x.id === b.dataset.agape))));
       const vai = () => { const r = pross && document.getElementById('t-' + pross.id); if (r && r.scrollIntoView) r.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'start' }); };

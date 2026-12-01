@@ -53,7 +53,8 @@
     const righe = [intestazione(), '', `*${tipo}${t.tipo !== 'informale' && t.grado ? ' ' + (GRADO[t.grado] || '') : ''}*`,
       dataLunga(t.data).replace(/^./, (c) => c.toUpperCase()) + (t.ora ? ', ore ' + String(t.ora).slice(0, 5) : '')];
     if (t.stato === 'annullata') righe.push('*ANNULLATA*');
-    if (t.tipo === 'informale' && t.link_online) righe.push('Collegamento: ' + t.link_online);
+    const link = L.collegamentoTornata ? L.collegamentoTornata(t) : t.link_online;
+    if (t.tipo === 'informale' && link) righe.push('Collegamento: ' + link);
     else if (t.luogo) righe.push('Luogo: ' + t.luogo);
     if (t.relatore) righe.push('Relatore: ' + t.relatore);
     if (t.ordine_del_giorno) righe.push('', 'Ordine del giorno:', t.ordine_del_giorno);

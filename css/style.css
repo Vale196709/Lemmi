@@ -317,6 +317,7 @@ button.badge { border: 0; font: inherit; font-size: .75rem; font-weight: 600; }
 .toast { background: var(--navy); color: #fff; padding: 12px 16px; border-radius: 12px; box-shadow: var(--shadow); max-width: 360px; font-size: .9rem; animation: up .2s ease; border-left: 4px solid var(--gold); }
 .toast.bad { border-left-color: var(--bad); }
 .toast.ok { border-left-color: var(--ok); }
+.toast.warn { border-left-color: var(--warn); }
 @keyframes up { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
 /* eliminazione con «Annulla» */
 .in-eliminazione { opacity: .35; pointer-events: none; transition: opacity .2s; }
@@ -368,6 +369,8 @@ tfoot td { background: var(--surface-2); border-top: 1px solid var(--line); }
 th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 td.act { text-align: right; white-space: nowrap; }
 td.act .btn + .btn, td.act .btn.wa { margin-left: 4px; }
+.btn.mail { color: var(--info); }
+.mail-stato .badge { margin-top: 4px; }
 tbody tr.click { cursor: pointer; }
 tbody tr.click:hover td { background: var(--hover); }
 /* ordinamento delle colonne (js/ordina.js e tabelle con ordinamento proprio) */

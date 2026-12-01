@@ -176,6 +176,18 @@ const SCHERMI = [{ nome: 'computer', viewport: { width: 1366, height: 860 } }, {
         const fileNascosti = async () => pg.evaluate(() => [...document.querySelectorAll('input[type=file]')]
           .filter((i) => i.offsetParent === null && !(i.id && document.querySelector('label.btn[for="' + i.id + '"]')))
           .map((i) => i.id || i.name || 'senza nome'));
+        // convocazione per e-mail: la finestra si apre con anteprima e destinatari
+        if (h === 'tornata/t0' && await pg.$('[data-mail-tornata]')) {
+          await pg.click('[data-mail-tornata]');
+          try { await pg.waitForSelector('#cv-txt', { timeout: 5000 }); } catch (e) { esito.fuori.push('convocazione per e-mail: la finestra non si apre'); }
+          if (await pg.$('#cv-txt')) {
+            const cv = await pg.evaluate(() => ({ ogg: document.querySelector('#cv-ogg').value, txt: document.querySelector('#cv-txt').value, n: document.querySelector('.modal .stat .n').textContent }));
+            if (!/Convocazione/.test(cv.ogg) || !/siete convocati/.test(cv.txt)) esito.fuori.push('convocazione per e-mail: oggetto o testo non preparati');
+            if (cv.n !== String(fratelli.length)) esito.fuori.push('convocazione per e-mail: destinatari ' + cv.n + ' invece di ' + fratelli.length);
+            await pg.screenshot({ path: path.join(cartellaFoto, nome + '_email.png') });
+            await pg.click('.modal [data-chiudi]');
+          }
+        }
         if (prova.ruolo === 'fratello' && h === '' && await pg.$('#tv-carica')) {
           await pg.click('#tv-carica'); await pg.waitForTimeout(300);
           await pg.selectOption('#tv-chi', 'altro'); await pg.waitForTimeout(100);

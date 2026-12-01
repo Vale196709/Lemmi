@@ -17,3 +17,7 @@ test('doppioni: trova chi ha lo stesso codice fiscale ed esclude se stesso', asy
   assert.deepEqual(await C.doppioni(sb, 'RSSMRA80A01H501U', { tabella: 'fratelli', id: 'f1' }), ['Bussante Neri Paolo']);
   assert.deepEqual(await C.doppioni(sb, 'corto', null), []);
 });
+test('email: indirizzi validi e scritti male', () => {
+  ['mario.rossi@gmail.com', 'segreteria@loggia812.it', 'a.b@pec.aruba.it', ''].forEach((e) => assert.deepEqual(C.email(e), {}, e));
+  ['mario rossi@gmail.com', 'mario.rossi.gmail.com', 'mario@@gmail.com', 'mario@gmail', 'mario@.it', 'mario@gmail..com', 'mario@gmail.com;'].forEach((e) => assert.ok(C.email(e).errore, e));
+});

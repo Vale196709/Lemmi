@@ -1,5 +1,6 @@
 /* Lemmi - controlli su telefono e codici fiscali doppi.
  * telefono(testo) -> { errore?, avviso? }   errore blocca, avviso chiede conferma
+ * email(testo) -> { errore? }   indirizzo e-mail scritto male (spazi, @ mancante o doppia, dominio senza punto)
  * doppioni(sb, cf, escludi) -> Promise<[testo]>  persone già in archivio con lo stesso codice fiscale
  * Nessun dato viene modificato: i controlli segnalano soltanto. */
 (function () {
@@ -24,6 +25,17 @@
     return { avviso: 'Il numero «' + t + '» non sembra un numero italiano valido (cellulari: 3 + 8 o 9 cifre; fissi: 0 + prefisso): controlla che sia completo.' };
   }
 
+  function email(raw) {
+    const t = String(raw == null ? '' : raw).trim();
+    if (!t) return {};
+    if (/\s/.test(t)) return { errore: 'L’indirizzo e-mail «' + t + '» contiene spazi.' };
+    if ((t.match(/@/g) || []).length !== 1) return { errore: 'L’indirizzo e-mail «' + t + '» deve contenere una sola @.' };
+    const [nome, dominio] = t.split('@');
+    if (!nome || !/^[^@.][^@]*\.[A-Za-z]{2,}$/.test(dominio) || /\.\./.test(dominio)) return { errore: 'L’indirizzo e-mail «' + t + '» non è completo (es. nome@dominio.it).' };
+    if (/[,;<>()"]/.test(t)) return { errore: 'L’indirizzo e-mail «' + t + '» contiene caratteri non ammessi.' };
+    return {};
+  }
+
   async function doppioni(sb, cf, escludi) {
     const codice = String(cf || '').replace(/\s/g, '').toUpperCase();
     if (!sb || !/^[A-Z0-9]{16}$/.test(codice)) return [];
@@ -41,7 +53,7 @@
     return out;
   }
 
-  const API = { telefono, doppioni };
+  const API = { telefono, email, doppioni };
   if (typeof window !== 'undefined') window.LemmiControlli = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })();

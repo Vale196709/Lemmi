@@ -77,6 +77,13 @@
       const t = window.LemmiControlli.telefono(r.cellulare);
       if (t.errore || t.avviso) p.push('Telefono: ' + minuscola(t.errore || t.avviso));
     }
+    if (window.LemmiControlli) {
+      [['email', 'E-mail'], ['email_2', 'Seconda e-mail']].forEach(([k, t]) => {
+        if (vuoto(r[k])) return;
+        const e = window.LemmiControlli.email(r[k]);
+        if (e.errore) p.push(t + ': ' + minuscola(e.errore) + (tipo === 'Fratello' ? ' Non riceverà le convocazioni per e-mail.' : ''));
+      });
+    }
     return p;
   }
 
@@ -141,13 +148,18 @@
       const p = problemi(riga, tipo, L2, oggiIso);
       const cf = String(riga.codice_fiscale || '').replace(/\s/g, '').toUpperCase();
       const altri = (perCf.get(cf) || []).filter((x) => x.r !== riga);
+      if (tipo === 'Fratello') {
+        const em = String(riga.email || '').trim().toLowerCase();
+        const stessa = em ? attivi.filter((f) => f !== riga && String(f.email || '').trim().toLowerCase() === em) : [];
+        if (stessa.length) p.push('E-mail uguale a: ' + stessa.map((f) => f.cognome + ' ' + f.nome).join('; ') + ' (la convocazione arriva una sola volta)');
+      }
       if (altri.length) p.push('Codice fiscale uguale a: ' + altri.map((x) => x.tipo + ' ' + x.r.cognome + ' ' + x.r.nome).join('; '));
       if (p.length) sosp.push({ tipo, href, nome: riga.cognome + ' ' + riga.nome, p });
     };
     attivi.forEach((f) => aggiungi('Fratello', f, '#/fratelli/' + f.id));
     bu.forEach((b) => aggiungi('Bussante', b, '#/bussanti/' + b.id));
     v.insertAdjacentHTML('beforeend', `<div id="dc-sosp" style="margin-top:26px"><div class="page-head"><div><h2>Dati da controllare</h2>
-      <p>Dati già inseriti che non tornano: codice fiscale, luoghi, CAP, date, telefono, codici doppi · ${sosp.length} ${sosp.length === 1 ? 'scheda' : 'schede'}</p></div></div>
+      <p>Dati già inseriti che non tornano: codice fiscale, luoghi, CAP, date, telefono, e-mail, codici doppi · ${sosp.length} ${sosp.length === 1 ? 'scheda' : 'schede'}</p></div></div>
       ${sosp.length ? `<div class="table-wrap"><table><thead><tr><th>Nominativo</th><th>Tipo</th><th>Cosa controllare</th></tr></thead><tbody>
         ${sosp.map((x) => `<tr class="click" data-go="${esc(x.href)}"><td><b>${esc(x.nome)}</b></td><td>${x.tipo}</td><td>${x.p.map((t) => esc(t)).join('<br>')}</td></tr>`).join('')}</tbody></table></div>
         <div class="hint mt-8">Sono solo segnalazioni: il dato può essere corretto (per esempio un comune soppresso o un CAP aggiornato). Nulla viene modificato in automatico.${L2 ? '' : ' L’elenco dei comuni non si è caricato: i controlli sui luoghi e sul CAP sono stati saltati.'}</div>`

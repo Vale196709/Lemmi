@@ -27,6 +27,7 @@
     { s: 55, cosa: 'Diario della segreteria', tipo: 'tabella', t: 'segreteria_attivita' },
     { s: 56, cosa: 'Registro delle operazioni sugli utenti', tipo: 'funzione', f: 'registra_operazione_utente', a: { p_user: ZERO, p_azione: 'verifica', p_dettaglio: {} } },
     { s: 57, cosa: '«Novità» nel Cruscotto', tipo: 'funzione', f: 'novita_documenti', a: { p_giorni: 1, p_limite: 1 } },
+    { s: 58, cosa: 'Convocazioni per e-mail: registro degli invii e link Meet', tipo: 'tabella', t: 'invii_convocazione' },
   ];
 
   const mancante = (err) => {

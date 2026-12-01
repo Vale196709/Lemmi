@@ -113,15 +113,16 @@
       conPresenze(t) && grado ? eleggibili(grado).catch(() => []) : Promise.resolve([]),
       conPresenze(t) ? troncoRegistrato(t) : Promise.resolve(undefined),
     ]);
-    const dove = t.tipo === 'informale' || t.link_online
-      ? (t.link_online ? `<a href="${esc(t.link_online)}" target="_blank" rel="noopener">Apri il collegamento</a>` : '<span class="muted">collegamento da indicare</span>')
+    const link = L.collegamentoTornata ? L.collegamentoTornata(t) : t.link_online;
+    const dove = t.tipo === 'informale' || link
+      ? (link ? `<a href="${esc(link)}" target="_blank" rel="noopener">Apri il collegamento</a>${!t.link_online ? ' <span class="muted t-small">(Meet ricorrente)</span>' : ''}` : '<span class="muted">collegamento da indicare</span>')
       : esc(t.luogo || '—');
 
     v.innerHTML = `
       <div class="crumb"><a href="#/calendario">Calendario</a> › Serata del ${fmtData(t.data)}</div>
       <div class="page-head"><div><h1>${oggiE ? 'Tornata di stasera' : 'Tornata del ' + fmtData(t.data)}</h1>
         <p>${esc(giorno(t.data))} ${fmtData(t.data)}${t.ora ? ' · ore ' + esc(hhmm(t.ora)) : ''} · <span class="badge info">${esc(TIPI[t.tipo] || t.tipo)}</span>${grado ? ' ' + L.badgeGrado(grado) : ''}${t.stato === 'annullata' ? ' <span class="badge bad">Annullata</span>' : ''}</p></div>
-        <div class="right actions">${L.wa ? (L.wa.tornate[t.id] = t, L.wa.tornata(t)) : ''}${scrive && conPresenze(t) && grado ? '<button class="btn gold" id="tn-verbale" type="button">Prepara il verbale</button>' : ''}</div></div>
+        <div class="right actions">${L.posta ? L.posta.stato(t) : ''}${L.wa ? (L.wa.tornate[t.id] = t, L.wa.tornata(t)) : ''}${L.posta && t.tipo !== 'agape' ? (L.posta.tornate[t.id] = t, L.posta.tornata(t, 'E-mail')) : ''}${scrive && conPresenze(t) && grado ? '<button class="btn gold" id="tn-verbale" type="button">Prepara il verbale</button>' : ''}</div></div>
       ${scrive ? '' : '<div class="notice mb-14">Sola lettura: presenze, Tronco e verbale li compila il Segretario.</div>'}
 
       <div class="grid cols-2 tn-griglia">
@@ -165,6 +166,7 @@
       </div>` : `<div class="notice mt-18">Per le ${t.tipo === 'agape' ? 'agapi' : 'conferenze via web'} non si tengono presenze né verbale.</div>`}`;
 
     // --- scheda della serata: modifica rapida ---
+    if (L.posta) L.posta.segnaInviate(v);
     const bm = $('#tn-mod', v);
     if (bm) bm.addEventListener('click', () => {
       const corpo = `<div class="form-grid">
