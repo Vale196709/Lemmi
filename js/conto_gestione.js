@@ -7,7 +7,8 @@
  *  - Residuo gestioni precedenti: saldi di banca al 31/12 dell'anno prima;
  *  - Capitazioni al G.O.I.: bonifici al GOI con la dicitura «capitazione»;
  *  - Capitazioni al Collegio: bonifici al Collegio;
- *  - Spese locali: bonifici al Consiglio;
+ *  - Spese locali: bonifici al Consiglio dei Maestri Venerabili;
+ *  - il costo di ogni bonifico (commissioni), a qualsiasi titolo: Spese gestione;
  *  - Spese gestione: le altre uscite, scelte una per una da un elenco;
  *  - Tronco della Vedova: versamenti sulla voce Tronco; beneficenza dalle uscite con categoria di beneficenza.
  * Le correzioni a mano e le scelte delle spese si salvano nel database (tabella conto_gestione, script 61),
@@ -31,7 +32,7 @@
     capGoi: 'Bonifici al GOI con la dicitura «capitazione».',
     quoteNo: QUOTA_GOI + ' € per ogni bussante iniziato e per ogni aumento di grado dell’anno.',
     capCollegio: 'Bonifici al Collegio.',
-    speseLocali: 'Bonifici al Consiglio.',
+    speseLocali: 'Bonifici al Consiglio dei Maestri Venerabili (le commissioni dei bonifici vanno nelle spese di gestione).',
     speseGestione: 'Le altre uscite spuntate nell’elenco qui sotto.',
     accLoggia: 'Totale entrate meno totale uscite.',
     troncoEntrate: 'Versamenti registrati sulla voce Tronco della Vedova nell’anno.',
@@ -46,6 +47,14 @@
   const ok = async (p) => { try { return chk(await p); } catch (e) { return null; } };
   // commissioni dei bonifici, canoni e tenuta conto, imposta di bollo, servizi e home/internet banking
   const BANCA = /commission|canone|tenuta (del )?conto|spese (di |per )?(tenuta|bonific|incass|operazion|liquidazion)|imposta (di )?bollo|\bbollo\b|internet banking|home banking|\bbanking\b|(costo|costi|spese|canone|commissione) (del |dei |per )?servizi?o?|servizio (bancario|bonifico|conto|sms|notifiche)|competenze|spese bancarie|spese di tenuta conto/;
+  // costo di un'operazione della banca: per categoria, oppure dalla descrizione che comincia con la voce di costo
+  // (es. «COMMISSIONI ...», «CANONE ...», «IMPOSTA DI BOLLO ...», «COSTO BONIFICO ...»)
+  const costoBanca = (x) => {
+    const cat = norm(x.categoria), d = norm(x.descrizione);
+    if (/tenuta conto|spese bancarie|commission|costi bancari/.test(cat)) return true;
+    if (/^(commission|comm\.|costo|costi|spese|canone|imposta|bollo|competenze|addebito (canone|commission|spese)|internet banking|home banking)/.test(d)) return true;
+    return /(commission|spese|costo)[a-z]* (su |per |del |di )?(bonific|postagir|giroconto|operazion)/.test(d) || BANCA.test(d) && !/bonifico (a|a favore|disposto|ordinato)|\bben(eficiario)?:/.test(d);
+  };
   const nomeF = (f) => (f ? f.cognome + ' ' + f.nome : 'un Fratello');
 
   /* ---------- dati dell'anno e classificazione ---------- */
@@ -64,14 +73,15 @@
     const goi = (x) => /\bg\.?\s?o\.?\s?i\b|grande oriente/.test(testo(x));
     const usati = new Set();
     const prendi = (filtro) => { const l = uscite.filter((x) => !usati.has(x.id) && filtro(x)); l.forEach((x) => usati.add(x.id)); return l; };
-    const gruppi = {
-      beneficenza: prendi((x) => /benefic/.test(norm(x.categoria))),
-      capGoi: prendi((x) => (goi(x) && /capitazion/.test(testo(x))) || /versamento capitazioni al goi/.test(norm(x.categoria))),
-      capCollegio: prendi((x) => /collegio/.test(testo(x))),
-      speseLocali: prendi((x) => /consiglio/.test(testo(x))),
-      // costi della banca: sempre in «Spese gestione», non si spuntano
-      banca: prendi((x) => BANCA.test(testo(x))),
-    };
+    const gruppi = {};
+    // 1) costi della banca prima di tutto: la commissione di un bonifico (anche al GOI, al Collegio o al Consiglio)
+    //    è sempre una spesa di gestione, non la voce del bonifico a cui si riferisce
+    gruppi.banca = prendi(costoBanca);
+    gruppi.beneficenza = prendi((x) => /benefic/.test(norm(x.categoria)));
+    gruppi.capGoi = prendi((x) => (goi(x) && /capitazion/.test(testo(x))) || /versamento capitazioni al goi/.test(norm(x.categoria)));
+    // 2) Consiglio dei Maestri Venerabili prima del Collegio (spese locali)
+    gruppi.speseLocali = prendi((x) => /consiglio/.test(testo(x)));
+    gruppi.capCollegio = prendi((x) => /collegio/.test(testo(x)));
     // tutte le altre uscite: da spuntare per «Spese gestione» (di base sì, tranne i bonifici al GOI, già conteggiati nelle quote per N.O.)
     const altre = uscite.filter((x) => !usati.has(x.id)).map((x) => Object.assign({}, x, { base: !goi(x), goi: goi(x) }));
     const anno = (d, a) => (d ? String(d).slice(0, 4) === String(Y) : Number(a) === Y);
