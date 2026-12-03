@@ -969,15 +969,19 @@ details.menu-az .menu-pop button.pericolo { color: var(--bad); }
 /* Conto gestione */
 .cg-h { font-size: 13px; margin: 6px 0 8px; color: var(--label); text-transform: uppercase; letter-spacing: .03em; }
 .cg-riga { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px dashed var(--line); }
-.cg-riga label { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 500; }
-.cg-riga input { width: 140px; text-align: right; font-variant-numeric: tabular-nums; }
+.cg-riga label { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 700; color: var(--ink); font-size: .95rem; }
+.cg-riga input { width: 140px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
 .cg-riga input.cg-mod { border-color: var(--gold); background: var(--gold-soft); }
 .cg-tot { border-bottom: 0; border-top: 2px solid var(--line-strong); margin-top: 4px; padding-top: 8px; background: var(--surface-2); padding-left: 8px; padding-right: 8px; border-radius: 8px; }
 .cg-tot b { font-variant-numeric: tabular-nums; }
 .cg-info { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line-strong); background: transparent; color: var(--label); font-size: 11px; line-height: 1; cursor: help; padding: 0; }
 .cg-val { display: inline-flex; align-items: center; gap: 4px; }
 .cg-rip { border: 0; background: transparent; color: var(--gold-ink, var(--label)); cursor: pointer; font-size: 1rem; padding: 0 2px; }
-.cg-det { font-size: .8rem; margin: 2px 0 6px; color: var(--label); }
+.cg-det { font-size: .78rem; margin: 0 0 8px 10px; padding-left: 8px; border-left: 2px solid var(--line); color: var(--label); font-weight: 400; }
 .cg-det summary { cursor: pointer; }
 .cg-det ul { margin: 4px 0 0 16px; padding: 0; }
 .cg-lista { max-height: 50vh; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 2px 12px; }
+
+.cg-riga { padding: 7px 0; }
+.cg-h { font-weight: 800; color: var(--gold-ink, var(--ink)); }
+.cg-cat { font-weight: 700; }
