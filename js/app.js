@@ -403,7 +403,6 @@
       { sez: 'storia', href: '#/storia', t: 'Storia', ic: IC.storia },
       { sez: 'libromatricola', href: '#/libromatricola', t: 'Libro Matricola', ic: IC.storia },
       { sez: 'verbali', href: '#/verbali', t: 'Verbali e presenze', ic: IC.lavori },
-      { sez: 'lavori', href: '#/lavori', t: 'Lavori e tavole', ic: IC.lavori },
       { sez: 'elezioni', href: '#/elezioni', t: 'Elezioni cariche', ic: IC.elezioni },
       { sez: 'completa', href: '#/completa', t: 'Dati da completare', ic: IC.lista },
       { sez: 'diario', href: '#/diario', t: 'Diario della segreteria', ic: IC.diario },
@@ -414,6 +413,7 @@
       { sez: 'relazione', href: '#/relazione', t: 'Relazione annuale', ic: IC.lavori },
     ] },
     { sez: 'pagamenti', href: '#/pagamenti', t: 'Tesoreria', ic: IC.euro, sub: [{ sez: 'contogestione', href: '#/contogestione', t: 'Conto gestione', ic: IC.lista }] },
+    { sez: 'lavori', href: '#/lavori', t: 'Lavori e tavole', ic: IC.lavori },
     { sez: 'biblioteca', href: '#/biblioteca', t: 'Biblioteca', ic: IC.libro },
     { gruppo: 'config', t: 'Info di sistema', ic: IC.gear, sub: [{ sez: 'loggia', href: '#/loggia', t: 'Loggia', ic: IC.building }, { sez: 'utenti', href: '#/utenti', t: 'Utenti del sistema', ic: IC.shield }, { sez: 'sistema', href: '#/sistema', t: 'Stato del sistema', ic: IC.gear }, { sez: 'registro', href: '#/registro', t: 'Registro attività', ic: IC.lavori }] },
   ];

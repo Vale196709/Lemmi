@@ -3,7 +3,7 @@
  * Regole di calcolo (decise dalla Loggia):
  *  - Capitazioni: versamenti dei Fratelli sulla voce Capitazione;
  *  - Quote iniz., promoz., ecc. e Quote per N.O. al G.O.I.: 260 € per ogni Fratello iniziato e per ogni passaggio di grado dell'anno;
- *  - Oblazioni ed eventuali quote di Loggia: 0, salvo valori inseriti a mano;
+ *  - Oblazioni ed eventuali quote di Loggia: quote di associazione meno 260 €, interessi, quote di agapi e feste, più le entrate scelte a mano;
  *  - Residuo gestioni precedenti: saldi di banca al 31/12 dell'anno prima;
  *  - Capitazioni al G.O.I.: bonifici al GOI con la dicitura «capitazione»;
  *  - Capitazioni al Collegio: bonifici al Collegio;
@@ -27,7 +27,7 @@
   const COME = {
     capitazioni: 'Versamenti dei Fratelli registrati sulla voce Capitazione nell’anno.',
     quoteIniz: QUOTA_GOI + ' € per ogni Fratello iniziato e per ogni passaggio di grado dell’anno.',
-    oblazioni: 'Le entrate del conto che porti in «Oblazioni» nella quadratura qui sotto (di base nessuna, quindi zero); si può anche inserire un valore a mano.',
+    oblazioni: 'Quote di associazione meno i 260 € già nelle quote, interessi, quote di agapi e feste, più le altre entrate che porti in «Oblazioni» nella quadratura qui sotto; si può anche inserire un valore a mano.',
     residuoPrec: 'Somma dei saldi di banca di ogni conto al 31 dicembre dell’anno precedente (ultimo saldo registrato).',
     capGoi: 'Bonifici al GOI con la dicitura «capitazione».',
     quoteNo: QUOTA_GOI + ' € per ogni bussante iniziato e per ogni aumento di grado dell’anno.',
@@ -98,7 +98,16 @@
     // le altre si possono portare in «Oblazioni» o lasciare fuori (quadratura con il Conto di Loggia)
     const giaIn = {};
     (vers || []).forEach((v) => { if (v.movimento_id && /capitazion|tronco|vedova/.test(norm(v.voce))) giaIn[v.movimento_id] = /capitazion/.test(norm(v.voce)) ? 'Capitazioni' : 'Tronco della Vedova'; });
-    const entrate = mov.filter((x) => Number(x.importo) > 0).map((x) => Object.assign({}, x, { compresa: giaIn[x.id] || null }))
+    // regole della Loggia per le entrate in «Oblazioni»: quote di associazione (meno i 260 € già nelle quote
+    // iniziazioni e N.O.), interessi, quote di agapi e feste. Le altre restano fuori, salvo scelta a mano.
+    const regola = (x) => {
+      const t = testo(x), imp = Number(x.importo);
+      if (/quot[ae] (di )?associazion|quot[ae] (di )?ingresso|iniziazion/.test(t)) return { base: 'oblazioni', valore: r2(Math.max(0, imp - QUOTA_GOI)), nota: 'quota di associazione: ' + fmt(imp) + ' − ' + QUOTA_GOI + ' già nelle quote' };
+      if (/interess/.test(t)) return { base: 'oblazioni', valore: imp, nota: 'interessi' };
+      if (festa(x)) return { base: 'oblazioni', valore: imp, nota: 'agapi e feste' };
+      return { base: '', valore: imp, nota: '' };
+    };
+    const entrate = mov.filter((x) => Number(x.importo) > 0).map((x) => Object.assign({}, x, { compresa: giaIn[x.id] || null }, regola(x)))
       .sort((a, b) => Number(b.importo) - Number(a.importo) || String(a.data_operazione).localeCompare(String(b.data_operazione)));
     const ultimi = {}; (sal || []).forEach((x) => { const k = x.conto || 'BancoPosta'; if (!ultimi[k]) ultimi[k] = x; });
     const somma = (l) => r2(l.reduce((a, x) => a - Number(x.importo), 0));
@@ -119,6 +128,7 @@
     };
   }
 
+  const sceltaEntrata = (x, scelte) => ((scelte || {})[x.id] !== undefined ? (scelte[x.id] === 'oblazioni' ? 'oblazioni' : '') : x.base);
   function totali(c, parziale) {
     const totEntrate = r2(VOCI_ENT.reduce((a, [k]) => a + (Number(c[k]) || 0), 0));
     const totUscite = r2(VOCI_USC.reduce((a, [k]) => a + (Number(c[k]) || 0), 0));
@@ -134,7 +144,7 @@
     if (Array.isArray(man._fratelliQuote)) c.quoteIniz = c.quoteNo = r2(QUOTA_GOI * man._fratelliQuote.length);
     // entrate del conto portate in «Oblazioni» dalla quadratura
     const scelte = man._entrate || {};
-    c.oblazioni = r2(dati.entrate.filter((x) => !x.compresa && scelte[x.id] === 'oblazioni').reduce((a, x) => a + Number(x.importo), 0));
+    c.oblazioni = r2(dati.entrate.filter((x) => !x.compresa && sceltaEntrata(x, scelte) === 'oblazioni').reduce((a, x) => a + x.valore, 0));
     c.speseGestione = r2(dati.gruppi.banca.concat(dati.altre.filter((x) => (x.id in spese ? spese[x.id] : x.base))).reduce((a, x) => a - Number(x.importo), 0));
     Object.keys(man).forEach((k) => { if (k in ETICHETTA && k !== 'accLoggia' && k !== 'accTronco') c[k] = r2(man[k]); });
     const t = totali(c, true);
@@ -251,7 +261,7 @@
         <div id="cg-quad-sint"></div>
         ${dati.entrate.filter((x) => !x.compresa).length ? `<div class="table-wrap mt-10"><table><thead><tr><th>Data</th><th>Descrizione</th><th>Categoria</th><th class="num">Importo</th><th>Nel riassuntivo</th></tr></thead><tbody>
           ${dati.entrate.filter((x) => !x.compresa).map((x) => `<tr><td>${fmtData(x.data_operazione)}</td><td>${esc(x.descrizione || '')}${x.fratello ? ` <span class="badge info">${esc(x.fratello)}</span>` : ''}</td><td class="cg-cat">${esc(x.categoria || '—')}</td><td class="num">${fmt(x.importo)}</td>
-            <td><select data-en="${esc(x.id)}" class="w-auto" ${puoScrivere ? '' : 'disabled'}><option value="">Fuori</option><option value="oblazioni" ${(S.valori._entrate || {})[x.id] === 'oblazioni' ? 'selected' : ''}>In Oblazioni</option></select></td></tr>`).join('')}
+            <td><select data-en="${esc(x.id)}" class="w-auto" ${puoScrivere ? '' : 'disabled'}><option value="fuori">Fuori</option><option value="oblazioni" ${sceltaEntrata(x, S.valori._entrate) === 'oblazioni' ? 'selected' : ''}>In Oblazioni${x.valore !== Number(x.importo) ? ' (' + fmt(x.valore) + ')' : ''}</option></select>${x.nota ? `<div class="hint">${esc(x.nota)}</div>` : ''}</td></tr>`).join('')}
           </tbody></table></div>${puoScrivere ? '<div class="actions mt-10"><button class="btn ghost small" type="button" data-entutte="1">Tutte in Oblazioni</button><button class="btn ghost small" type="button" data-entutte="0">Tutte fuori</button></div>' : ''}` : '<div class="empty">Tutte le entrate del conto sono già comprese nel riassuntivo.</div>'}
         ${dati.entrate.some((x) => x.compresa) ? `<div class="hint mt-10">Già comprese (collegate a un versamento): ${dati.entrate.filter((x) => x.compresa).length} entrate per € ${fmt(dati.entrate.filter((x) => x.compresa).reduce((a, x) => a + Number(x.importo), 0))}.</div>` : ''}
       </div>
@@ -297,7 +307,7 @@
       const saldoMov = r2(c.residuoPrec + entConto - uscConto);
       const acc = r2((Number(c.accLoggia) || 0) + (Number(c.accTronco) || 0));
       const scelte = S.valori._entrate || {};
-      const fuori = r2(somma(dati.entrate.filter((x) => !x.compresa && scelte[x.id] !== 'oblazioni')));
+      const fuori = r2(dati.entrate.filter((x) => !x.compresa).reduce((a, x) => a + (sceltaEntrata(x, scelte) === 'oblazioni' ? Number(x.importo) - x.valore : Number(x.importo)), 0));
       const tolte = r2(-somma(dati.altre.filter((x) => !(x.id in S.spese ? S.spese[x.id] : x.base))));
       const diff = r2(saldoMov - acc), resto = r2(diff - fuori - tolte);
       box.innerHTML = `<div class="cg-quad">
@@ -305,21 +315,22 @@
         <div><span>Accantonamenti del riassuntivo</span><b>€ ${fmt(acc)}</b><small>Loggia € ${fmt(c.accLoggia)} + Tronco € ${fmt(c.accTronco)}</small></div>
         <div class="${Math.abs(diff) < 0.005 ? 'ok' : 'ko'}"><span>Differenza</span><b>€ ${fmt(diff)}</b><small>${Math.abs(diff) < 0.005 ? 'il riassuntivo quadra con il conto' : 'spiegata qui sotto'}</small></div></div>
         ${Math.abs(diff) < 0.005 ? '' : `<ul class="cg-spieg">
-          <li>Entrate del conto lasciate fuori: <b>€ ${fmt(fuori)}</b></li>
+          <li>Entrate del conto lasciate fuori (comprese le parti da ${QUOTA_GOI} € delle quote di associazione, già contate nelle quote): <b>€ ${fmt(fuori)}</b></li>
           <li>Uscite del conto non spuntate nelle spese di gestione: <b>− € ${fmt(tolte)}</b></li>
           <li>Altre differenze: <b>€ ${fmt(resto)}</b> <span class="muted">(capitazioni e Tronco dai versamenti registrati invece che dai bonifici, quote 260 € per Fratello invece dei bonifici al GOI, valori inseriti a mano)</span></li></ul>`}`;
     }
     $$('[data-en]', v).forEach((sel) => sel.addEventListener('change', () => {
       const m = Object.assign({}, S.valori._entrate || {});
-      if (sel.value === 'oblazioni') m[sel.dataset.en] = 'oblazioni'; else delete m[sel.dataset.en];
+      const x = dati.entrate.find((e) => String(e.id) === sel.dataset.en);
+      if ((sel.value === 'oblazioni' ? 'oblazioni' : '') === x.base) delete m[sel.dataset.en]; else m[sel.dataset.en] = sel.value;
       if (Object.keys(m).length) S.valori._entrate = m; else delete S.valori._entrate;
       ridisegna(); salva();
     }));
     $$('[data-entutte]', v).forEach((b) => b.addEventListener('click', () => {
       const si = b.dataset.entutte === '1', m = {};
-      if (si) dati.entrate.filter((x) => !x.compresa).forEach((x) => { m[x.id] = 'oblazioni'; });
-      if (si) S.valori._entrate = m; else delete S.valori._entrate;
-      $$('[data-en]', v).forEach((sel) => { sel.value = si ? 'oblazioni' : ''; });
+      dati.entrate.filter((x) => !x.compresa).forEach((x) => { if ((si ? 'oblazioni' : '') !== x.base) m[x.id] = si ? 'oblazioni' : 'fuori'; });
+      if (Object.keys(m).length) S.valori._entrate = m; else delete S.valori._entrate;
+      $$('[data-en]', v).forEach((sel) => { sel.value = si ? 'oblazioni' : 'fuori'; });
       ridisegna(); salva();
     }));
     // scelta dei Fratelli per cui si versano le quote di iniziazione/passaggio e per N.O.
@@ -358,7 +369,7 @@
     if ($('#cg-reset', v)) $('#cg-reset', v).onclick = async () => {
       if (!(await window.LemmiDialogo.chiedi('Tornare ai valori calcolati?\nSi perdono le correzioni a mano e le scelte delle spese del ' + Y + '.', { ok: 'Ripristina', elimina: true }))) return;
       S.valori = {}; S.spese = {};
-      $$('[data-en]', v).forEach((sel) => { sel.value = ''; });
+      $$('[data-en]', v).forEach((sel) => { const x = dati.entrate.find((e) => String(e.id) === sel.dataset.en); sel.value = x.base || 'fuori'; });
       $$('[data-sp]', v).forEach((cb) => { const x = dati.altre.find((m) => String(m.id) === cb.dataset.sp); cb.checked = x.base; });
       ridisegna(); salva();
     };
