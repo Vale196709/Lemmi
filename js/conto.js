@@ -89,6 +89,8 @@
   /* Categorie suggerite in fase di import: regole sul testo del movimento (modificabili a mano dopo l'import).
    * Le categorie che non esistono ancora vengono create al momento dell'importazione. */
   const REGOLE = [
+    // BancoPosta: restituzione del canone del conto («RIACCREDITO CANONE CONTO BANCOPOSTA»)
+    { tipo: 'entrata', re: /riaccredito canone/, cat: 'Riaccredito canone' },
     // BNL: causale ABI «66-Spese», canone e-banking, bollo, commissioni sui bonifici
     { tipo: 'uscita', re: /^66-spese|comm\.?\s?servizio e-banking|imposta (di )?bollo|spese (per )?(distinta|bonifico)|commissioni? (su |per )?bonific/, cat: 'Spese di tenuta conto' },
     // giroconti tra i conti della Loggia (in uscita da un conto, in entrata sull'altro)
@@ -121,6 +123,22 @@
     return out;
   }
   function nomeCategoriaSuggerita(m) { const r = regolaPer(m); return r ? r.cat : null; }
+  // movimenti già importati, ancora senza categoria, che oggi una regola riconosce (es. regola aggiunta dopo l'import)
+  async function applicaRegoleEsistenti() {
+    const da = cs.mov.filter((x) => !x.categoria_id && x.stato_riconciliazione === 'da_riconciliare' && regolaPer(x));
+    if (!da.length) return 0;
+    const nuove = categorieMancanti(da);
+    if (nuove.length) { const cr = chk(await state.sb.from('categorie_movimento').insert(nuove).select('*')); cs.cat = cs.cat.concat(cr); }
+    let n = 0;
+    for (const x of da) {
+      const k = suggerisciCategoria(x);
+      if (!k) continue;
+      chk(await state.sb.from('conto_movimenti').update({ categoria_id: k.id, stato_riconciliazione: 'riconciliato' }).eq('id', x.id));
+      x.categoria_id = k.id; x.stato_riconciliazione = 'riconciliato'; if ('categoria' in x) x.categoria = k.nome;
+      n++;
+    }
+    return n;
+  }
 
   /* Lettore PDF (pdf.js): si carica solo quando serve */
   function caricaPdfJs() {
@@ -191,6 +209,10 @@
     memoriaOrdinanti = null;   // si rilegge a ogni apertura: include i collegamenti appena fatti
     await carica(P);
     const { eur, canPay } = P;
+    if (canPay()) {
+      try { const n = await applicaRegoleEsistenti(); if (n) toast(n === 1 ? '1 movimento categorizzato in automatico' : n + ' movimenti categorizzati in automatico', 'ok'); }
+      catch (e) { /* senza permessi o rete: si categorizza a mano come prima */ }
+    }
     const conti = contiNoti();
     const piuConti = new Set(cs.mov.map(contoDi)).size > 1;
     const daRic = cs.mov.filter((x) => x.stato_riconciliazione === 'da_riconciliare').length;
