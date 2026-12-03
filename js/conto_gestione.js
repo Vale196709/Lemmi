@@ -87,7 +87,11 @@
     gruppi.capCollegio = prendi((x) => !festa(x) && /collegio/.test(testo(x)));
     gruppi.capGoi = prendi((x) => !festa(x) && ((goi(x) && /capitazion/.test(testo(x))) || /versamento capitazioni al goi/.test(norm(x.categoria))));
     // tutte le altre uscite: da spuntare per «Spese gestione» (di base sì, tranne i bonifici al GOI, già conteggiati nelle quote per N.O.)
-    const altre = uscite.filter((x) => !usati.has(x.id)).map((x) => Object.assign({}, x, { base: festa(x) || !goi(x), goi: goi(x) && !festa(x), festa: festa(x) }))
+    // Fratello a cui si riferisce un movimento: collegato nel Conto di Loggia, oppure cognome nella descrizione
+    const escRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const cognomi = (fra || []).filter((f) => f.cognome && norm(f.cognome).length >= 3).map((f) => [f.id, new RegExp('\\b' + escRe(norm(f.cognome)) + '\\b')]);
+    const trovaF = (x) => x.fratello_id || ((cognomi.find(([, re]) => re.test(norm(x.descrizione))) || [])[0]) || null;
+    const altre = uscite.filter((x) => !usati.has(x.id)).map((x) => Object.assign({}, x, { base: festa(x) || !goi(x), goi: goi(x) && !festa(x), festa: festa(x), fratelloQuota: goi(x) && !festa(x) ? trovaF(x) : null }))
       .sort((a, b) => Number(a.importo) - Number(b.importo) || String(a.data_operazione).localeCompare(String(b.data_operazione)));   // dalla spesa più alta
     const anno = (d, a) => (d ? String(d).slice(0, 4) === String(Y) : Number(a) === Y);
     const iniziati = (fra || []).filter((f) => anno(f.data_iniziazione, f.anno_iniziazione));
@@ -102,8 +106,9 @@
     // iniziazioni e N.O.), interessi, quote di agapi e feste. Le altre restano fuori, salvo scelta a mano.
     const regola = (x) => {
       const t = testo(x), imp = Number(x.importo);
-      if (/quot[ae] (di )?associazion|quot[ae] (di )?ingresso|iniziazion/.test(t)) return { base: 'oblazioni', valore: r2(Math.max(0, imp - QUOTA_GOI)), nota: 'quota di associazione: ' + fmt(imp) + ' − ' + QUOTA_GOI + ' già nelle quote' };
+      if (/quot[ae] (di )?associazion|quot[ae] (di )?ingresso|iniziazion/.test(t)) return { base: 'oblazioni', valore: r2(Math.max(0, imp - QUOTA_GOI)), nota: 'quota di associazione: ' + fmt(imp) + ' − ' + QUOTA_GOI + ' già nelle quote', fratelloQuota: trovaF(x) };
       if (/interess/.test(t)) return { base: 'oblazioni', valore: imp, nota: 'interessi' };
+      if (/riaccredit/.test(t)) return { base: 'oblazioni', valore: imp, nota: 'riaccredito' };
       if (festa(x)) return { base: 'oblazioni', valore: imp, nota: 'agapi e feste' };
       return { base: '', valore: imp, nota: '' };
     };
@@ -128,6 +133,10 @@
     };
   }
 
+  // Fratelli per cui si contano le quote (iniziazioni, passaggi): scelti a mano, altrimenti calcolati
+  const idsQuote = (dati, man) => (Array.isArray((man || {})._fratelliQuote) ? man._fratelliQuote : dati.quoteBase);
+  // uscita al GOI per la quota (N.O.) di uno di questi Fratelli: è già nella voce «Quote per N.O.», non nelle spese
+  const uscitaQuota = (x, ids) => !!(x.fratelloQuota && ids.includes(x.fratelloQuota));
   const sceltaEntrata = (x, scelte) => ((scelte || {})[x.id] !== undefined ? (scelte[x.id] === 'oblazioni' ? 'oblazioni' : '') : x.base);
   function totali(c, parziale) {
     const totEntrate = r2(VOCI_ENT.reduce((a, [k]) => a + (Number(c[k]) || 0), 0));
@@ -145,7 +154,8 @@
     // entrate del conto portate in «Oblazioni» dalla quadratura
     const scelte = man._entrate || {};
     c.oblazioni = r2(dati.entrate.filter((x) => !x.compresa && sceltaEntrata(x, scelte) === 'oblazioni').reduce((a, x) => a + x.valore, 0));
-    c.speseGestione = r2(dati.gruppi.banca.concat(dati.altre.filter((x) => (x.id in spese ? spese[x.id] : x.base))).reduce((a, x) => a - Number(x.importo), 0));
+    const ids = idsQuote(dati, man);
+    c.speseGestione = r2(dati.gruppi.banca.concat(dati.altre.filter((x) => !uscitaQuota(x, ids) && (x.id in spese ? spese[x.id] : x.base))).reduce((a, x) => a - Number(x.importo), 0));
     Object.keys(man).forEach((k) => { if (k in ETICHETTA && k !== 'accLoggia' && k !== 'accTronco') c[k] = r2(man[k]); });
     const t = totali(c, true);
     c.accLoggia = 'accLoggia' in man ? r2(man.accLoggia) : r2(Math.max(0, t.totEntrate - t.totUscite));
@@ -235,7 +245,11 @@
       const scelti = Array.isArray(S.valori._fratelliQuote) ? S.valori._fratelliQuote : null;
       const testo = scelti ? `${scelti.length} ${scelti.length === 1 ? 'Fratello scelto' : 'Fratelli scelti'}${scelti.length ? ': ' + esc(scelti.map((id) => nomeF(perIdF[id])).join(', ')) : ''}`
         : `${dati.persone.iniziati.length} iniziat${dati.persone.iniziati.length === 1 ? 'o' : 'i'}${dati.persone.iniziati.length ? ' (' + esc(dati.persone.iniziati.join(', ')) + ')' : ''} e ${dati.persone.passaggi.length} passaggi di grado${dati.persone.passaggi.length ? ' (' + esc(dati.persone.passaggi.join(', ')) + ')' : ''}`;
-      return `<div class="cg-det muted cg-persone">${testo} × ${QUOTA_GOI} €${puoScrivere ? ' · <a href="javascript:void(0)" class="lnk" data-scegli="1">scegli i Fratelli</a>' : ''}</div>`;
+      const ids = idsQuote(dati, S.valori);
+      const ent = dati.entrate.filter((x) => x.fratelloQuota && ids.includes(x.fratelloQuota)), usc = dati.altre.filter((x) => uscitaQuota(x, ids));
+      const mov = (l, segno) => l.map((x) => `<li>${fmtData(x.data_operazione)} · ${esc(nomeF(perIdF[x.fratelloQuota]))} · ${esc(x.descrizione || '')} · <b>${segno}${fmt(Math.abs(Number(x.importo)))}</b></li>`).join('');
+      return `<div class="cg-det muted cg-persone">${testo} × ${QUOTA_GOI} €${puoScrivere ? ' · <a href="javascript:void(0)" class="lnk" data-scegli="1">scegli i Fratelli</a>' : ''}
+        ${ent.length || usc.length ? `<details><summary>movimenti assegnati: ${ent.length} in entrata, ${usc.length} in uscita</summary><ul>${mov(ent, '+')}${mov(usc, '−')}</ul></details>` : '<div>nessun movimento del conto trovato per questi Fratelli (quota di associazione in entrata, bonifico al GOI in uscita)</div>'}</div>`;
     };
     const dettaglio = { quoteIniz: persone, quoteNo: persone, speseGestione: () => (dati.gruppi.banca.length ? `<div class="cg-det muted">Comprende d’ufficio i costi della banca (commissioni, canoni, imposta di bollo, servizi, banking):</div>${elenco(dati.gruppi.banca)}` : ''), capGoi: () => elenco(dati.gruppi.capGoi), capCollegio: () => elenco(dati.gruppi.capCollegio), speseLocali: () => elenco(dati.gruppi.speseLocali), beneficenza: () => elenco(dati.gruppi.beneficenza) };
     const riga = (k) => `<div class="cg-riga"><label for="cg-${k}">${esc(ETICHETTA[k])}<button type="button" class="cg-info" data-info="${k}" aria-label="Come è calcolato" title="${esc(COME[k] || '')}">?</button></label>
@@ -260,7 +274,7 @@
       <div class="card mt-14"><h2>Spese gestione: quali uscite includere <small id="cg-nsp"></small></h2>
         <p class="muted mt-0">Sono le uscite dell’anno che non rientrano nelle altre voci. Spunta quelle da contare come spese di gestione. I costi della banca (commissioni dei bonifici, canoni e tenuta conto, imposta di bollo, servizi e banking) sono già inclusi d’ufficio e non compaiono qui. I bonifici al GOI non legati alla capitazione sono tolti di base, perché sono già conteggiati nelle quote per N.O.</p>
         ${dati.altre.length ? `<div class="table-wrap"><table><thead><tr><th></th><th>Data</th><th>Descrizione</th><th>Categoria</th><th class="num">Importo</th></tr></thead><tbody>
-          ${dati.altre.map((x) => `<tr><td><input type="checkbox" data-sp="${esc(x.id)}" ${(x.id in S.spese ? S.spese[x.id] : x.base) ? 'checked' : ''} ${puoScrivere ? '' : 'disabled'} aria-label="Includi"></td><td>${fmtData(x.data_operazione)}</td><td>${esc(x.descrizione || '')}${x.goi ? ' <span class="badge info">GOI</span>' : ''}${x.festa ? ' <span class="badge gold">evento</span>' : ''}</td><td class="cg-cat">${esc(x.categoria || '—')}</td><td class="num">${fmt(-Number(x.importo))}</td></tr>`).join('')}
+          ${dati.altre.map((x) => `<tr data-riga-sp="${esc(x.id)}"><td><input type="checkbox" data-sp="${esc(x.id)}" ${(x.id in S.spese ? S.spese[x.id] : x.base) ? 'checked' : ''} ${puoScrivere ? '' : 'disabled'} aria-label="Includi"></td><td>${fmtData(x.data_operazione)}</td><td>${esc(x.descrizione || '')}${x.goi ? ' <span class="badge info">GOI</span>' : ''}${x.festa ? ' <span class="badge gold">evento</span>' : ''}</td><td class="cg-cat">${esc(x.categoria || '—')}</td><td class="num">${fmt(-Number(x.importo))}</td></tr>`).join('')}
           </tbody></table></div>${puoScrivere ? '<div class="actions mt-10"><button class="btn ghost small" type="button" data-tutte="1">Spunta tutte</button><button class="btn ghost small" type="button" data-tutte="0">Togli tutte</button></div>' : ''}` : '<div class="empty">Nessun’altra uscita nell’anno.</div>'}</div>
       <div class="card mt-14"><h2>Tronco della Vedova ${Y}</h2>
         <div class="grid cols-2"><div><h3 class="cg-h">Entrate</h3>${riga('troncoEntrate')}</div>
@@ -289,8 +303,10 @@
       collegaScelta();
       const t = totali(c);
       $('#cg-totE', v).textContent = '€ ' + fmt(t.totEntrate); $('#cg-totU', v).textContent = '€ ' + fmt(t.totUscite); $('#cg-par', v).textContent = '€ ' + fmt(t.pareggio);
-      const sp = dati.altre.filter((x) => (x.id in S.spese ? S.spese[x.id] : x.base));
-      if ($('#cg-nsp', v)) $('#cg-nsp', v).textContent = sp.length + ' di ' + dati.altre.length + ' spuntate · € ' + fmt(c.speseGestione);
+      const idsQ = idsQuote(dati, S.valori);
+      $$('[data-riga-sp]', v).forEach((tr) => { const x = dati.altre.find((m) => String(m.id) === tr.dataset.rigaSp); tr.hidden = uscitaQuota(x, idsQ); });
+      const sp = dati.altre.filter((x) => !uscitaQuota(x, idsQ) && (x.id in S.spese ? S.spese[x.id] : x.base));
+      if ($('#cg-nsp', v)) $('#cg-nsp', v).textContent = sp.length + ' di ' + dati.altre.filter((x) => !uscitaQuota(x, idsQ)).length + ' spuntate · € ' + fmt(c.speseGestione);
       const mod = Object.keys(S.valori).filter((k) => k in ETICHETTA);
       quadratura();
       $('#cg-msg', v).innerHTML = (Math.abs(t.diff) < 0.005 ? '<div class="notice" style="background:var(--ok-bg);color:var(--ok)">Il conto pareggia: uscite, accantonamenti e beneficenza corrispondono al totale a pareggio.</div>'
@@ -307,8 +323,10 @@
       const saldoMov = r2(c.residuoPrec + entConto - uscConto);
       const acc = r2((Number(c.accLoggia) || 0) + (Number(c.accTronco) || 0));
       const scelte = S.valori._entrate || {};
-      const fuori = r2(dati.entrate.filter((x) => !x.compresa).reduce((a, x) => a + (sceltaEntrata(x, scelte) === 'oblazioni' ? Number(x.importo) - x.valore : Number(x.importo)), 0));
-      const tolte = r2(-somma(dati.altre.filter((x) => !(x.id in S.spese ? S.spese[x.id] : x.base))));
+      const ids = idsQuote(dati, S.valori);
+      // la parte da 260 € di una quota di associazione di un Fratello delle quote è già nelle «Quote iniziazioni»
+      const fuori = r2(dati.entrate.filter((x) => !x.compresa).reduce((a, x) => a + (sceltaEntrata(x, scelte) === 'oblazioni' ? (x.fratelloQuota && ids.includes(x.fratelloQuota) ? 0 : Number(x.importo) - x.valore) : Number(x.importo)), 0));
+      const tolte = r2(-somma(dati.altre.filter((x) => !uscitaQuota(x, ids) && !(x.id in S.spese ? S.spese[x.id] : x.base))));
       const diff = r2(saldoMov - acc), resto = r2(diff - fuori - tolte);
       const tutte = $('.cg-entrate', v) && $('.cg-entrate', v).classList.contains('tutte');
       let nNon = 0;
@@ -319,9 +337,9 @@
         <div><span>Accantonamenti del riassuntivo</span><b>€ ${fmt(acc)}</b><small>Loggia € ${fmt(c.accLoggia)} + Tronco € ${fmt(c.accTronco)}</small></div>
         <div class="${Math.abs(diff) < 0.005 ? 'ok' : 'ko'}"><span>Differenza</span><b>€ ${fmt(diff)}</b><small>${Math.abs(diff) < 0.005 ? 'il riassuntivo quadra con il conto' : 'spiegata qui sotto'}</small></div></div>
         ${Math.abs(diff) < 0.005 ? '' : `<ul class="cg-spieg">
-          <li>Entrate del conto lasciate fuori (comprese le parti da ${QUOTA_GOI} € delle quote di associazione, già contate nelle quote): <b>€ ${fmt(fuori)}</b></li>
+          <li>Entrate del conto lasciate fuori: <b>€ ${fmt(fuori)}</b></li>
           <li>Uscite del conto non spuntate nelle spese di gestione: <b>− € ${fmt(tolte)}</b></li>
-          <li>Altre differenze: <b>€ ${fmt(resto)}</b> <span class="muted">(capitazioni e Tronco dai versamenti registrati invece che dai bonifici, quote 260 € per Fratello invece dei bonifici al GOI, valori inseriti a mano)</span></li></ul>`}`;
+          <li>Altre differenze: <b>€ ${fmt(resto)}</b> <span class="muted">(capitazioni e Tronco dai versamenti registrati invece che dai bonifici, quote 260 € per Fratello rispetto ai movimenti assegnati, valori inseriti a mano)</span></li></ul>`}`;
     }
     if ($('#cg-mostra', v)) $('#cg-mostra', v).onclick = (e) => { const t = $('.cg-entrate', v).classList.toggle('tutte'); e.target.textContent = t ? 'mostra solo le non assegnate' : 'mostra anche quelle in Oblazioni'; quadratura(); };
     $$('[data-en]', v).forEach((sel) => sel.addEventListener('change', () => {
