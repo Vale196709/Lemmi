@@ -946,3 +946,11 @@ a.tn-link:hover b { text-decoration: underline; }
 /* Tesoreria: scheda economica del Fratello */
 .sf-h { font-size: 13px; margin: 14px 0 6px; color: var(--label); text-transform: uppercase; letter-spacing: .03em; }
 .sf-anno h2 small { font-weight: 400; }
+
+/* Saldi dei conti: totali evidenziati */
+#c-saldi td.saldo-fin { background: var(--gold-soft); }
+#c-saldi tr.riga-tot td { background: var(--surface-2); border-top: 2px solid var(--line-strong); }
+#c-saldi tr.riga-tot td.saldo-fin.tot { background: var(--gold-soft-2); font-size: 1.05rem; }
+#c-saldi tr.riga-ris td { border-top: 2px solid var(--line-strong); }
+#c-saldi tr.riga-ris.pos td:nth-child(3) { background: var(--ok-bg); }
+#c-saldi tr.riga-ris.neg td:nth-child(3) { background: var(--bad-bg); }

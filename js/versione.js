@@ -1,9 +1,10 @@
 /* Lemmi - versione dell'app. DA AGGIORNARE a ogni aggiornamento: numero, data e una riga in "storia".
  * Compare in fondo al menu laterale (per tutti) e in Info di sistema > Stato del sistema (amministratore). */
 window.LEMMI_VERSIONE = {
-  numero: '0.77.1',
+  numero: '0.77.2',
   data: '2026-12-03',               // data dell'ultimo aggiornamento (aaaa-mm-gg)
   storia: [
+    { n: '0.77.2', data: '2026-12-03', t: 'Saldi dei conti: i giroconti si vedono col segno (+ in entrata); se di un giroconto è stato importato un solo movimento, la controparte viene aggiunta all’altro conto (segnata con †) e il totale dei giroconti torna a zero; totali, saldi finali e risultato dell’anno evidenziati' },
     { n: '0.77.1', data: '2026-12-03', t: 'Conto di Loggia: «RIACCREDITO CANONE CONTO BANCOPOSTA» viene riconosciuto come «Riaccredito canone» (entrata; categoria creata se manca). All’apertura del Conto di Loggia i movimenti già importati e ancora senza categoria che una regola riconosce vengono categorizzati in automatico' },
     { n: '0.77.0', data: '2026-12-03', t: 'Tesoreria: cliccando sul nome di un Fratello (Scadenze e Riepilogo) si apre la sua scheda economica con tutti gli anni dal più recente: quote, versamenti e movimenti del conto collegati, totali, filtro per anno, «Nuovo versamento» già intestato e stampa. Gli estratti conto importati vengono conservati nell’archivio privato «estratti-conto» e si scaricano da «Estratti salvati» nel Conto di Loggia (script SQL 59)' },
     { n: '0.76.0', data: '2026-12-03', t: 'Avviso di file doppio: prima di caricare una tavola (anche dall’area del Fratello), un file in Biblioteca, un documento del bussante o un modello della Loggia, l’app controlla se c’è già un file con lo stesso nome (maiuscole e ZIP non contano) e chiede «Carica comunque» o «Annulla»; il file già presente non viene mai toccato' },

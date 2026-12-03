@@ -53,6 +53,20 @@
           uscite: mv.filter((x) => Number(x.importo) < 0).reduce((a, x) => a - Number(x.importo), 0),
           giro: mk.filter((x) => x.giroconto).reduce((a, x) => a + Number(x.importo), 0), finale: f.v, base: f.da };
       }).sort((x, y) => x.conto.localeCompare(y.conto));
+      // giroconti con una sola gamba importata (es. uscita da BNL, ma l'estratto BancoPosta di quel periodo non c'è):
+      // con due conti la controparte è certa e si aggiunge, col segno opposto, al conto che non ce l'ha
+      if (righe.length === 2) {
+        const nell = M.filter((x) => x.giroconto && x.data_operazione > inizio && x.data_operazione <= anno + '-12-31');
+        const giorni = (a, b) => Math.abs(new Date(a) - new Date(b)) / 864e5;
+        nell.forEach((x) => {
+          const imp = Number(x.importo);
+          const gemello = nell.some((y) => contoDi(y) !== contoDi(x) && Math.abs(Number(y.importo) + imp) < 0.005 && giorni(y.data_operazione, x.data_operazione) <= 15);
+          if (gemello) return;
+          const altro = righe.find((r) => r.conto !== contoDi(x));
+          altro.giro += -imp;
+          altro.dedotti = (altro.dedotti || []).concat([{ da: contoDi(x), importo: -imp, data: x.data_operazione }]);
+        });
+      }
       return { righe, inizio, fine };
     } catch (e) { return null; }
   }
@@ -243,14 +257,17 @@
       const manca = righe.some((r) => nd(r, 'finale'));
       const fin = somma('finale');
       const conGiro = righe.some((r) => Math.abs(r.giro) > 0.004);
+      const conSegno = (v) => (v > 0.004 ? '+' : '') + eur(v);
+      const dedotti = [].concat(...righe.map((r) => (r.dedotti || []).map((d) => Object.assign({ a: r.conto }, d))));
       const titolo = cs.filtri.conto ? 'Saldo ' + esc(cs.filtri.conto) : 'Saldi dei conti';
       box.innerHTML = `<div class="card" style="margin:0 0 14px;padding:12px 16px">
         <div class="actions" style="justify-content:space-between;align-items:baseline"><b>${titolo} ${P.pag.anno}</b><span>Disponibile ${alFine}: <b style="font-size:1.3rem;color:${fin < 0 ? 'var(--bad)' : 'inherit'}">${manca && righe.length === 1 ? 'n.d.' : eur(fin) + (manca ? '*' : '')}</b></span></div>
         <div class="table-wrap mt-8"><table><thead><tr><th>Conto</th><th class="num">Saldo al ${fmtData(d.inizio)}</th><th class="num">Entrate</th><th class="num">Uscite</th>${conGiro ? '<th class="num">Giroconti</th>' : ''}<th class="num">Saldo ${alFine}</th>${canPay() ? '<th></th>' : ''}</tr></thead><tbody>
-        ${righe.map((r) => `<tr><td><b>${esc(r.conto)}</b></td><td class="num">${nd(r, 'iniziale') ? '<span class="muted">n.d.*</span>' : eur(r.iniziale)}</td><td class="num t-ok">${eur(r.entrate)}</td><td class="num t-bad">${eur(r.uscite)}</td>${conGiro ? `<td class="num">${r.giro ? eur(r.giro) : '—'}</td>` : ''}<td class="num"><b>${nd(r, 'finale') ? '<span class="muted">n.d.*</span>' : eur(r.finale)}</b></td>${canPay() ? `<td class="act"><button class="btn ghost small" type="button" data-sal="${esc(r.conto)}">Inserisci saldo</button></td>` : ''}</tr>`).join('')}
-        ${righe.length > 1 ? `<tr><td><b>Totale</b></td><td class="num"><b>${eur(somma('iniziale'))}</b>${righe.some((r) => nd(r, 'iniziale')) ? '*' : ''}</td><td class="num">${eur(somma('entrate'))}</td><td class="num">${eur(somma('uscite'))}</td>${conGiro ? `<td class="num">${eur(somma('giro'))}</td>` : ''}<td class="num"><b>${eur(fin)}</b>${manca ? '*' : ''}</td>${canPay() ? '<td></td>' : ''}</tr>` : ''}
-        <tr><td><b>Risultato ${P.pag.anno}</b><div class="hint">entrate − uscite, giroconti esclusi</div></td><td></td><td class="num" colspan="2" style="text-align:center"><b style="color:${somma('entrate') - somma('uscite') < 0 ? 'var(--bad)' : 'var(--ok)'}">${eur(somma('entrate') - somma('uscite'))}</b></td>${conGiro ? '<td></td>' : ''}<td></td>${canPay() ? '<td></td>' : ''}</tr></tbody></table></div>
+        ${righe.map((r) => `<tr><td><b>${esc(r.conto)}</b></td><td class="num">${nd(r, 'iniziale') ? '<span class="muted">n.d.*</span>' : eur(r.iniziale)}</td><td class="num t-ok">${eur(r.entrate)}</td><td class="num t-bad">${eur(r.uscite)}</td>${conGiro ? `<td class="num">${Math.abs(r.giro) > 0.004 ? conSegno(r.giro) + (r.dedotti ? '<sup>†</sup>' : '') : '—'}</td>` : ''}<td class="num saldo-fin"><b>${nd(r, 'finale') ? '<span class="muted">n.d.*</span>' : eur(r.finale)}</b></td>${canPay() ? `<td class="act"><button class="btn ghost small" type="button" data-sal="${esc(r.conto)}">Inserisci saldo</button></td>` : ''}</tr>`).join('')}
+        ${righe.length > 1 ? `<tr class="riga-tot"><td><b>Totale</b></td><td class="num"><b>${eur(somma('iniziale'))}</b>${righe.some((r) => nd(r, 'iniziale')) ? '*' : ''}</td><td class="num t-ok"><b>${eur(somma('entrate'))}</b></td><td class="num t-bad"><b>${eur(somma('uscite'))}</b></td>${conGiro ? `<td class="num"><b>${Math.abs(somma('giro')) > 0.004 ? conSegno(somma('giro')) : eur(0)}</b></td>` : ''}<td class="num saldo-fin tot"><b>${eur(fin)}</b>${manca ? '*' : ''}</td>${canPay() ? '<td></td>' : ''}</tr>` : ''}
+        <tr class="riga-ris ${somma('entrate') - somma('uscite') < 0 ? 'neg' : 'pos'}"><td><b>Risultato ${P.pag.anno}</b><div class="hint">entrate − uscite, giroconti esclusi</div></td><td></td><td class="num" colspan="2" style="text-align:center"><b style="color:${somma('entrate') - somma('uscite') < 0 ? 'var(--bad)' : 'var(--ok)'}">${eur(somma('entrate') - somma('uscite'))}</b></td>${conGiro ? '<td></td>' : ''}<td></td>${canPay() ? '<td></td>' : ''}</tr></tbody></table></div>
         <div class="hint mt-6">Saldo finale = saldo iniziale + entrate − uscite ± giroconti tra i conti della Loggia (che si annullano nel totale). Entrate e uscite sono le stesse dei riquadri in alto. Il saldo parte dall’ultimo estratto importato: i movimenti non ancora importati non sono considerati.
+        ${dedotti.map((d) => `<br>† ${esc(d.a)}: ${conSegno(d.importo)} è il giroconto ${d.importo > 0 ? 'in uscita da' : 'in entrata su'} ${esc(d.da)} del ${fmtData(d.data)}, di cui manca ancora il movimento sull’estratto ${esc(d.a)} (va importato).`).join('')}
         ${righe.map((r) => r.senzaSaldi ? `<br>* ${esc(r.conto)}: nessun saldo di banca registrato. Reimporta l’estratto (es. il PDF BancoPosta: i movimenti già presenti non si duplicano e vengono salvati i saldi) oppure usa «Inserisci saldo» con un saldo letto dall’estratto.`
           : nd(r, 'iniziale') ? `<br>* ${esc(r.conto)}: saldo iniziale non disponibile, il primo estratto importato parte dal ${fmtData(r.primo)}.` : '').join('')}</div></div>`;
       $$('[data-sal]', box).forEach((b) => b.addEventListener('click', () => apriSaldo(b.dataset.sal, P)));
