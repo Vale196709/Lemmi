@@ -8,7 +8,7 @@
   if (!L) return;
   const { state, $, $$, esc, chk, toast, messaggioErrore, isAdmin } = L;
 
-  const NOMI_ARCHIVIO = { 'documenti-loggia': 'Documenti dei bussanti', tavole: 'Lavori e tavole', modelli: 'Modelli della Loggia' };
+  const NOMI_ARCHIVIO = { 'documenti-loggia': 'Documenti dei bussanti', tavole: 'Lavori e tavole', modelli: 'Modelli della Loggia', 'estratti-conto': 'Estratti conto della Tesoreria' };
   const MB = 1024 * 1024;
 
   function fmtByte(n) {

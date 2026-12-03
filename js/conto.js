@@ -204,6 +204,7 @@
         <select id="c-stato" class="w-auto"><option value="">Tutti gli stati</option>${Object.entries(STATO).map(([k, v]) => `<option value="${k}" ${cs.filtri.stato === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
         <select id="c-cat" class="w-auto"><option value="">Tutte le categorie</option><option value="-" ${cs.filtri.cat === '-' ? 'selected' : ''}>Senza categoria</option>${cs.cat.map((k) => `<option value="${esc(k.id)}" ${cs.filtri.cat === k.id ? 'selected' : ''}>${esc(k.nome)}</option>`).join('')}</select>
         <span class="muted" id="c-conta"></span>
+        <button class="btn ghost" type="button" id="c-estr">Estratti salvati</button>
         ${canPay() ? `<span class="right actions"><button class="btn gold" id="c-imp">${IC.up} Importa estratto conto</button><button class="btn ghost" id="c-auto">Collega in automatico</button><button class="btn ghost" id="c-man">Nuovo movimento</button><button class="btn ghost" id="c-cat-g">Categorie</button>${cs.tesoreria2 ? '<button class="btn ghost" id="c-evt-g">Eventi</button>' : ''}</span>` : ''}
       </div>
       <div class="table-wrap"><table><thead><tr><th>Data</th><th>Descrizione</th><th>Categoria</th><th class="num">Importo</th><th>Stato</th><th></th></tr></thead><tbody id="c-righe"></tbody><tfoot id="c-totali"></tfoot></table></div>
@@ -283,6 +284,7 @@
     $('#c-tipo').addEventListener('change', (e) => { cs.filtri.tipo = e.target.value; disegna(); });
     $('#c-stato').addEventListener('change', (e) => { cs.filtri.stato = e.target.value; disegna(); });
     $('#c-cat').addEventListener('change', (e) => { cs.filtri.cat = e.target.value; disegna(); });
+    $('#c-estr').onclick = () => apriEstratti(P);
     if (canPay()) {
       $('#c-imp').onclick = () => apriImporta(P);
       $('#c-auto').onclick = () => apriCollegaAuto(P).catch((e) => toast(messaggioErrore(e), 'bad'));
@@ -320,16 +322,85 @@
     L.eliminaConAnnulla({ domanda: 'Eliminare questo movimento dal Conto di Loggia?', messaggio: 'Movimento eliminato', el: el || null, esegui: async () => chk(await state.sb.from('conto_movimenti').delete().eq('id', id)) });
   }
 
+
+  /* ---------- estratti conto conservati (archivio «estratti-conto», script 59) ---------- */
+  const ARCH_ESTRATTI = 'estratti-conto';
+  const MIME_ESTRATTO = { pdf: 'application/pdf', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', csv: 'text/csv', txt: 'text/plain' };
+  const nomeArchivio = (n) => String(n || 'estratto').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_').slice(-120);
+  // salva il file appena importato; se lo stesso file (nome e dimensione) è già conservato non lo ricarica
+  async function salvaFileEstratto(file, importId, conto, an) {
+    if (!file || !importId) return '';
+    const ok = (t) => `<div class="notice mt-10" style="background:var(--ok-bg);color:var(--ok)">${t}</div>`;
+    const ko = (t) => `<div class="notice bad mt-10">${t}</div>`;
+    try {
+      const gia = await state.sb.from('import_estratti').select('id,file_path').eq('nome_file', file.name).eq('dimensione', file.size).not('file_path', 'is', null).neq('id', importId).limit(1);
+      if (gia.error) throw gia.error;
+      if (gia.data && gia.data.length) {
+        chk(await state.sb.from('import_estratti').update({ file_path: gia.data[0].file_path, conto, dimensione: file.size }).eq('id', importId));
+        return ok('Il file era già conservato nell’archivio degli estratti: non è stato salvato una seconda volta.');
+      }
+      const ext = (file.name.split('.').pop() || '').toLowerCase();
+      const tipo = file.type || MIME_ESTRATTO[ext] || 'application/octet-stream';
+      const anno = (an && an.movimenti && an.movimenti.length ? String(an.movimenti[0].data_operazione).slice(0, 4) : String(new Date().getFullYear()));
+      const path = nomeArchivio(conto) + '/' + anno + '/' + importId + '_' + nomeArchivio(file.name);
+      const up = await state.sb.storage.from(ARCH_ESTRATTI).upload(path, file, { contentType: tipo, upsert: false });
+      if (up.error) throw up.error;
+      chk(await state.sb.from('import_estratti').update({ file_path: path, file_tipo: tipo, dimensione: file.size, conto }).eq('id', importId));
+      return ok('File dell’estratto conservato nell’archivio privato («Estratti salvati»).');
+    } catch (e) {
+      const t = String((e && e.message) || e);
+      if (/bucket not found|file_path|column|schema cache/i.test(t)) return ko('<b>Il file non è stato conservato:</b> esegui lo script sql/lemmi_aggiornamento_59.sql nell’editor SQL di Supabase. I movimenti sono stati importati comunque.');
+      return ko('<b>Il file non è stato conservato:</b> ' + esc(messaggioErrore(e)) + '. I movimenti sono stati importati comunque.');
+    }
+  }
+
+  async function apriEstratti(P) {
+    let righe;
+    try { righe = chk(await state.sb.from('import_estratti').select('*').order('creato_il', { ascending: false })); }
+    catch (e) { toast(messaggioErrore(e), 'bad'); return; }
+    const conFile = righe.some((r) => 'file_path' in r);
+    const kb = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
+    const corpo = `${conFile ? '' : '<div class="notice bad m-b14">Per conservare i file degli estratti esegui lo script sql/lemmi_aggiornamento_59.sql nell’editor SQL di Supabase.</div>'}
+      <p class="muted mt-0">Ogni importazione dell’estratto conto, dalla più recente. Gli estratti importati prima della versione 0.77.0 non hanno il file: puoi reimportarli (i movimenti non si duplicano) per conservarlo.</p>
+      <div class="table-wrap"><table><thead><tr><th>Importato il</th><th>File</th><th>Conto</th><th>Periodo</th><th class="num">Movimenti nuovi</th><th></th></tr></thead><tbody>
+      ${righe.length ? righe.map((r) => `<tr><td>${fmtData(r.creato_il)}</td><td><b>${esc(r.nome_file)}</b>${r.dimensione ? `<div class="hint">${kb(r.dimensione)}</div>` : ''}</td><td>${esc(r.conto || '—')}</td>
+        <td>${r.periodo_dal ? fmtData(r.periodo_dal) + ' – ' + fmtData(r.periodo_al) : '—'}</td><td class="num">${r.righe_nuove == null ? '—' : Number(r.righe_nuove)} / ${Number(r.righe_totali || 0)}</td>
+        <td class="act">${r.file_path ? `<button class="btn ghost small" type="button" data-est="${esc(r.id)}">Scarica</button>${isAdmin() ? ` <button class="btn danger small" type="button" data-estdel="${esc(r.id)}">Elimina file</button>` : ''}` : '<span class="muted">file non conservato</span>'}</td></tr>`).join('')
+        : '<tr><td colspan="6"><div class="empty">Nessun estratto importato.</div></td></tr>'}</tbody></table></div>`;
+    const m = P.modal('Estratti conto salvati', corpo, { senzaConferma: true });
+    $('.modal', m.ov).classList.add('wide');
+    $$('[data-est]', m.ov).forEach((b) => b.addEventListener('click', async () => {
+      const r = righe.find((x) => x.id === b.dataset.est);
+      try {
+        const d = await state.sb.storage.from(ARCH_ESTRATTI).download(r.file_path);
+        if (d.error) throw d.error;
+        const url = URL.createObjectURL(d.data), a = document.createElement('a');
+        a.href = url; a.download = r.nome_file || 'estratto'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+      } catch (e) { toast(messaggioErrore(e), 'bad'); }
+    }));
+    $$('[data-estdel]', m.ov).forEach((b) => b.addEventListener('click', async () => {
+      const r = righe.find((x) => x.id === b.dataset.estdel);
+      if (!(await window.LemmiDialogo.chiedi('Eliminare il file «' + r.nome_file + '» dall’archivio degli estratti?\n\nI movimenti importati restano nel Conto di Loggia: si cancella solo il file conservato.', { elimina: true }))) return;
+      try {
+        const altri = righe.filter((x) => x.id !== r.id && x.file_path === r.file_path);
+        if (!altri.length) { const rm = await state.sb.storage.from(ARCH_ESTRATTI).remove([r.file_path]); if (rm.error) throw rm.error; }
+        chk(await state.sb.from('import_estratti').update({ file_path: null }).eq('id', r.id));
+        toast('File eliminato', 'ok'); m.chiudi(); apriEstratti(P);
+      } catch (e) { toast(messaggioErrore(e), 'bad'); }
+    }));
+  }
+
   /* ---------- import dell'estratto conto ---------- */
   async function apriImporta(P) {
     try { await L.libreria('xlsx'); } catch (e) { toast(e.message, 'bad'); return; }
     if (!E) { toast('Lettore degli estratti conto non caricato: ricarica la pagina.', 'bad'); return; }
-    let an = null; let nomeFile = '';
+    let an = null; let nomeFile = ''; let fileScelto = null;
     const corpo = `<div class="form-grid">
       <div class="f"><label for="i-file">File dell’estratto conto (PDF di BancoPosta, oppure .xls, .xlsx o .csv)</label><input id="i-file" class="vis" type="file" accept=".pdf,.xls,.xlsx,.csv,.txt"></div>
       <div class="f s6"><label for="i-conto">Conto a cui appartiene l’estratto</label><select id="i-conto">${contiNoti().map((k) => `<option>${esc(k)}</option>`).join('')}</select></div>
       <div class="f s6 hint self-end" id="i-conto-h">Viene riconosciuto dal file quando possibile; controllalo prima di importare.</div>
-      <div class="f hint">Il file viene letto sul tuo computer. I movimenti già importati in precedenza vengono riconosciuti e non si duplicano.</div>
+      <div class="f hint">I movimenti già importati in precedenza vengono riconosciuti e non si duplicano. Il file originale viene conservato nell’archivio privato degli estratti conto (pulsante «Estratti salvati»).</div>
       <div class="f" id="i-esito"></div></div>`;
     const m = P.modal('Importa estratto conto', corpo, {
       conferma: 'Importa i movimenti',
@@ -347,9 +418,10 @@
         const auto = righe.filter((x) => x.categoria_id).length;
         const r = chk(await state.sb.rpc('importa_movimenti', { p_nome_file: nomeFile, p_righe: righe }));
         const extra = await collegaAutomatico(righe, an, conto);
+        const salvato = await salvaFileEstratto(fileScelto, r.import_id, conto, an);
         chiudi();
         P.avviso('Estratto conto importato', `<div class="kv"><div><span>Movimenti nuovi</span><b>${Number(r.righe_nuove)}</b></div><div><span>Già presenti (ignorati)</span><b>${Number(r.righe_gia_presenti)}</b></div><div><span>Categorizzati in automatico</span><b>${auto}</b></div></div>
-          <div class="notice mt-14">Ora assegna una categoria alle uscite rimaste e collega i bonifici dei Fratelli ai versamenti con «Collega versamento».</div>${extra}`);
+          <div class="notice mt-14">Ora assegna una categoria alle uscite rimaste e collega i bonifici dei Fratelli ai versamenti con «Collega versamento».</div>${salvato}${extra}`);
         L.route();
       },
     });
@@ -401,7 +473,7 @@
     $('#i-file', m.ov).addEventListener('change', async (ev) => {
       const file = ev.target.files && ev.target.files[0];
       if (!file) return;
-      nomeFile = file.name;
+      nomeFile = file.name; fileScelto = file;
       esito.innerHTML = '<div class="loading" style="padding:20px"><span class="spin"></span></div>';
       try {
         if (/\.pdf$/i.test(file.name)) {

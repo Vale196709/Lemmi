@@ -28,6 +28,7 @@
     { s: 56, cosa: 'Registro delle operazioni sugli utenti', tipo: 'funzione', f: 'registra_operazione_utente', a: { p_user: ZERO, p_azione: 'verifica', p_dettaglio: {} } },
     { s: 57, cosa: '«Novità» nel Cruscotto', tipo: 'funzione', f: 'novita_documenti', a: { p_giorni: 1, p_limite: 1 } },
     { s: 58, cosa: 'Convocazioni per e-mail: registro degli invii e link Meet', tipo: 'tabella', t: 'invii_convocazione' },
+    { s: 59, cosa: 'Estratti conto conservati in Tesoreria', tipo: 'colonna', t: 'import_estratti', c: 'file_path' },
   ];
 
   const mancante = (err) => {

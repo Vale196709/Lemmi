@@ -25,6 +25,7 @@
     { tabella: 'documenti', colonna: 'percorso', bucket: 'documenti-loggia' },
     { tabella: 'lavori', colonna: 'file_path', bucket: 'tavole' },
     { tabella: 'modelli_loggia', colonna: 'file_path', bucket: 'modelli' },
+    { tabella: 'import_estratti', colonna: 'file_path', bucket: 'estratti-conto' },
   ];
   const CHIAVE_ULTIMO = 'lemmi_ultimo_backup_completo';
 
@@ -106,7 +107,7 @@ Creato il ${info.creato} con la versione ${info.versione} dell'app.
 COSA CONTIENE
   dati/          ${Object.keys(t).length} tabelle in formato JSON (${righeTot} righe in tutto)
   utenti/        elenco degli utenti di accesso con il ruolo (NESSUNA password)
-  file/          i file caricati, nelle cartelle documenti-loggia, tavole, modelli (${info.fileScaricati} file${info.senzaFile ? ': NON inclusi in questo archivio' : ''})
+  file/          i file caricati, nelle cartelle documenti-loggia, tavole, modelli, estratti-conto (${info.fileScaricati} file${info.senzaFile ? ': NON inclusi in questo archivio' : ''})
   struttura/     schema_completo.sql: struttura del database (tabelle, funzioni, regole di sicurezza)
   codice/        tutto il codice dell'app (${info.codiceFile} file; i file vuoti, come .nojekyll, sono elencati in FILE-VUOTI.txt e vanno ricreati vuoti${info.codiceCompleto ? '' : ': ATTENZIONE, elenco parziale, vedi manifest.json'})
   ripristino/    script SQL per ricaricare dati e profili
@@ -120,7 +121,8 @@ COME SI APRE
 COME RIPRISTINARE TUTTO (in un progetto Supabase nuovo o vuoto)
   1. Crea il progetto su supabase.com. Annota l'indirizzo del progetto e la chiave pubblica ("anon") in Project Settings > API.
   2. SQL Editor: incolla struttura/schema_completo.sql ed esegui. Deve finire senza errori.
-  3. Storage: crea tre archivi PRIVATI con limite di 10 MB per file, con questi nomi esatti: documenti-loggia, modelli, tavole.
+  3. Storage: crea gli archivi PRIVATI con limite di 10 MB per file, con questi nomi esatti: documenti-loggia, modelli, tavole
+     (e estratti-conto con limite di 20 MB, oppure esegui lo script sql/lemmi_aggiornamento_59.sql che lo crea da solo).
   4. Authentication > Users: crea gli utenti elencati in utenti/utenti.json (Add user > Create new user, o Invite). Ognuno poi imposta una
      nuova password con "Password dimenticata".
   5. SQL Editor: esegui ripristino/1_dati.sql. In fondo mostra una tabella di controllo: "presenti" deve essere uguale ad "attese".

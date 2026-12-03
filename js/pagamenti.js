@@ -112,7 +112,7 @@
   const vocePerCodice = (cod) => pag.voci.find((x) => x.codice === cod);
 
   /* ---------- registra un versamento ---------- */
-  async function apriVersamento(sc) {
+  async function apriVersamento(sc, preFratello) {
     const frat = sc ? [] : await fratelliPag();
     const personali = pag.voci;
     const corpo = `<div class="form-grid">
@@ -178,6 +178,7 @@
       const r = pag.righe.find((x) => x.id === f.elements.scadenza.value);
       if (r && !f.elements.importo.value) f.elements.importo.value = fmtInput(r.residuo);
     });
+    if (preFratello) f.elements.fratello.value = preFratello;
     aggiorna();
   }
 
@@ -327,6 +328,75 @@
       <div class="stat"><div class="n" style="color:${scaduto ? 'var(--bad)' : 'inherit'}">${eur(scaduto)}</div><div class="l">Di cui già scaduto</div></div></div>`;
   }
 
+
+  /* ---------- scheda economica del Fratello: tutti gli anni, dal più recente ---------- */
+  const linkFratello = (id, nome) => (id ? `<a href="javascript:void(0)" class="lnk" data-sf="${esc(id)}" data-sfn="${esc(nome)}" title="Apri la scheda economica">${esc(nome)}</a>` : esc(nome));
+  function collegaLinkFratello(c) {
+    $$('[data-sf]', c).forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); schedaFratello(a.dataset.sf, a.dataset.sfn).catch((er) => toast(messaggioErrore(er), 'bad')); }));
+  }
+
+  async function schedaFratello(fid, nome) {
+    const sb = state.sb;
+    const [sc, ve] = await Promise.all([
+      sb.from('v_scadenze_stato').select('*').eq('fratello_id', fid).order('anno', { ascending: false }).order('data_scadenza'),
+      sb.from('v_versamenti_elenco').select('*').eq('fratello_id', fid).order('data_versamento', { ascending: false }),
+    ]);
+    const scad = chk(sc), vers = chk(ve);
+    let movs = [];
+    try { movs = chk(await sb.from('conto_movimenti').select('id,data_operazione,descrizione,importo,conto').eq('fratello_id', fid).order('data_operazione', { ascending: false })); }
+    catch (e) { movs = null; }                       // movimenti del conto non leggibili con questo profilo
+    const conVersamento = new Set(vers.map((x) => x.movimento_id).filter(Boolean));
+    const anni = Array.from(new Set([].concat(scad.map((r) => r.anno), vers.map((r) => r.anno), (movs || []).map((m) => Number(String(m.data_operazione).slice(0, 4)))))).filter(Boolean).sort((a, b) => b - a);
+    const somma = (l, k) => l.reduce((a, r) => a + num(r[k]), 0);
+    const tot = { dov: somma(scad, 'importo_dovuto'), ver: somma(scad, 'versato'), res: somma(scad, 'residuo'), scad: somma(scad.filter((r) => r.stato === 'Scaduto'), 'residuo') };
+
+    const sezione = (a) => {
+      const s = scad.filter((r) => r.anno === a), v = vers.filter((r) => r.anno === a), m = (movs || []).filter((x) => String(x.data_operazione).slice(0, 4) === String(a));
+      const res = somma(s, 'residuo');
+      return `<div class="card mt-14 sf-anno" data-anno="${a}"><h2>${a} <small>dovuto ${eur(somma(s, 'importo_dovuto'))} · versato ${eur(somma(s, 'versato'))} · residuo ${res > 0.004 ? '<b style="color:var(--bad)">' + eur(res) + '</b>' : eur(res)}</small></h2>
+        <h3 class="sf-h">Quote</h3>
+        ${s.length ? `<div class="table-wrap"><table><thead><tr><th>Voce</th><th class="num">Dovuto</th><th class="num">Versato</th><th class="num">Residuo</th><th>Scadenza</th><th>Stato</th></tr></thead><tbody>
+          ${s.map((r) => { const st = L.statoQuota(r); return `<tr><td>${esc(r.voce)}${r.rate_totali > 1 ? ` <span class="muted">· rata ${r.rata_n}/${r.rate_totali}</span>` : ''}${r.motivo_eccezione ? `<div class="hint">Eccezione: ${esc(r.motivo_eccezione)}</div>` : ''}</td>
+            <td class="num">${eur(r.importo_dovuto)}</td><td class="num">${eur(r.versato)}</td><td class="num"><b>${eur(r.residuo)}</b></td><td>${fmtData(r.data_scadenza)}</td><td>${L.badgeStato(st, st)}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="hint">Nessuna quota per quest’anno.</div>'}
+        <h3 class="sf-h">Versamenti</h3>
+        ${v.length ? `<div class="table-wrap"><table><thead><tr><th>Data</th><th>Voce</th><th class="num">Importo</th><th>Modalità</th><th>Riferimento</th></tr></thead><tbody>
+          ${v.map((x) => `<tr><td>${fmtData(x.data_versamento)}</td><td>${esc(x.voce)}${x.non_collegato ? ' <span class="badge warn">Non collegato</span>' : ''}${x.note ? `<div class="hint">${esc(x.note)}</div>` : ''}</td><td class="num"><b>${eur(x.importo)}</b></td><td>${esc(x.modalita || '—')}</td><td>${esc(x.riferimento || '')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="hint">Nessun versamento registrato.</div>'}
+        ${movs === null ? '' : `<h3 class="sf-h">Movimenti del conto</h3>
+        ${m.length ? `<div class="table-wrap"><table><thead><tr><th>Data</th><th>Descrizione</th><th>Conto</th><th class="num">Importo</th><th></th></tr></thead><tbody>
+          ${m.map((x) => `<tr><td>${fmtData(x.data_operazione)}</td><td>${esc(x.descrizione || '')}</td><td>${esc(x.conto || '')}</td><td class="num">${eur(x.importo)}</td><td>${conVersamento.has(x.id) ? '<span class="badge ok">Versamento registrato</span>' : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="hint">Nessun movimento del conto collegato.</div>'}`}
+      </div>`;
+    };
+
+    const corpo = `<div class="grid stats">
+        <div class="stat"><div class="n">${eur(tot.dov)}</div><div class="l">Dovuto (tutti gli anni)</div></div>
+        <div class="stat"><div class="n">${eur(tot.ver)}</div><div class="l">Versato</div></div>
+        <div class="stat"><div class="n">${eur(tot.res)}</div><div class="l">Residuo</div></div>
+        <div class="stat"><div class="n" style="color:${tot.scad ? 'var(--bad)' : 'inherit'}">${eur(tot.scad)}</div><div class="l">Di cui già scaduto</div></div></div>
+      <div class="actions mt-14"><label class="lbl" for="sf-anno">Anno</label><select id="sf-anno" class="w-auto"><option value="">Tutti gli anni</option>${anni.map((a) => `<option>${a}</option>`).join('')}</select>
+        ${canPay() ? `<button class="btn gold small" type="button" id="sf-ver">${IC.plus} Nuovo versamento</button>` : ''}
+        <button class="btn ghost small" type="button" id="sf-stampa">Stampa</button></div>
+      <div id="sf-corpo">${anni.length ? anni.map(sezione).join('') : `<div class="empty mt-14">${IC.inbox}<div>Nessun movimento per questo Fratello.</div></div>`}</div>`;
+    const m = modal(nome, corpo, { senzaConferma: true });
+    $('.modal', m.ov).classList.add('wide');
+    $('#sf-anno', m.ov).addEventListener('change', (e) => {
+      $$('.sf-anno', m.ov).forEach((d) => d.classList.toggle('hidden', !!e.target.value && d.dataset.anno !== e.target.value));
+    });
+    if (canPay()) $('#sf-ver', m.ov).onclick = () => { m.chiudi(); apriVersamento(null, nome).catch((e) => toast(messaggioErrore(e), 'bad')); };
+    $('#sf-stampa', m.ov).onclick = () => {
+      const w = window.open('', '_blank');
+      if (!w) { toast('Il browser ha bloccato la finestra di stampa: consenti le finestre a comparsa.', 'bad'); return; }
+      const visibili = $$('.sf-anno', m.ov).filter((d) => !d.classList.contains('hidden')).map((d) => d.outerHTML).join('');
+      w.document.write(`<!doctype html><html lang="it"><head><meta charset="utf-8"><title>Situazione economica - ${esc(nome)}</title><style>
+        body{font:13px/1.4 system-ui,sans-serif;color:#1b2440;margin:24px} h1{font-size:20px;margin:0 0 4px} h2{font-size:16px;margin:18px 0 6px;border-bottom:1px solid #ccd;padding-bottom:4px} h2 small{font-weight:400;color:#5f6b87;font-size:12px}
+        h3{font-size:13px;margin:10px 0 4px;color:#46526f} table{width:100%;border-collapse:collapse;margin-bottom:6px} th,td{text-align:left;padding:4px 6px;border-bottom:1px solid #e2e7f1;vertical-align:top} th{font-size:11px;color:#5f6b87;text-transform:uppercase}
+        .num{text-align:right;white-space:nowrap} .hint{color:#5f6b87;font-size:12px} .badge{font-size:11px;border:1px solid #ccd;border-radius:8px;padding:0 5px} .tot{display:flex;gap:24px;margin:10px 0}
+      </style></head><body><h1>Situazione economica · ${esc(nome)}</h1><div class="hint">Adriano Lemmi n. 812 · stampata il ${fmtData(oggi())}</div>
+        <div class="tot"><div>Dovuto <b>${eur(tot.dov)}</b></div><div>Versato <b>${eur(tot.ver)}</b></div><div>Residuo <b>${eur(tot.res)}</b></div><div>Già scaduto <b>${eur(tot.scad)}</b></div></div>
+        ${visibili}<script>window.onload=function(){window.print()}<\/script></body></html>`);
+      w.document.close();
+    };
+  }
+
   function tabScadenze() {
     const c = $('#p-corpo');
     const voci = Array.from(new Set(pag.righe.map((r) => r.voce)));
@@ -341,7 +411,7 @@
       const f = pag.righe.filter((r) => (!q || r.fratello.toLowerCase().includes(q)) && (!pag.filtri.stato || r.stato === pag.filtri.stato) && (!pag.filtri.voce || r.voce === pag.filtri.voce));
       $('#p-conta').textContent = f.length + (f.length === 1 ? ' scadenza' : ' scadenze');
       $('#p-righe').innerHTML = f.length ? f.map((r) => { const sv = L.statoQuota(r), col = L.coloreStato(sv); return `<tr class="${col === 'bad' || col === 'warn' ? 'st-' + col : ''}">
-        <td><b>${esc(r.fratello)}</b></td>
+        <td><b>${linkFratello(r.fratello_id, r.fratello)}</b></td>
         <td>${esc(r.voce)}${r.rate_totali > 1 ? ` <span class="muted">· rata ${r.rata_n}/${r.rate_totali}</span>` : ''}${r.motivo_eccezione ? `<div class="hint">Eccezione: ${esc(r.motivo_eccezione)}</div>` : ''}</td>
         <td>${r.eta_calcolata === null || r.eta_calcolata === undefined ? '—' : esc(r.eta_calcolata)}</td>
         <td class="num">${eur(r.importo_dovuto)}</td><td class="num">${eur(r.versato)}</td><td class="num"><b>${eur(r.residuo)}</b></td>
@@ -350,6 +420,7 @@
         : `<tr><td colspan="9"><div class="empty">${IC.inbox}<div>${pag.righe.length ? 'Nessun risultato.' : 'Nessuna scadenza per il ' + pag.anno + '.' + (canPay() ? ' Usa «Genera capitazione» per crearle.' : '')}</div></div></td></tr>`;
       $$('[data-ver]', c).forEach((b) => b.addEventListener('click', () => apriVersamento(pag.righe.find((x) => x.id === b.dataset.ver))));
       $$('[data-mod]', c).forEach((b) => b.addEventListener('click', () => apriModifica(pag.righe.find((x) => x.id === b.dataset.mod))));
+      collegaLinkFratello(c);
     };
     $('#p-q').addEventListener('input', (e) => { pag.filtri.q = e.target.value; disegna(); });
     $('#p-stato').addEventListener('change', (e) => { pag.filtri.stato = e.target.value; disegna(); });
@@ -380,7 +451,7 @@
     const c = $('#p-corpo');
     const per = {};
     pag.righe.forEach((r) => {
-      const x = per[r.fratello_id] || (per[r.fratello_id] = { nome: r.fratello, dov: 0, ver: 0, res: 0, scad: 0 });
+      const x = per[r.fratello_id] || (per[r.fratello_id] = { id: r.fratello_id, nome: r.fratello, dov: 0, ver: 0, res: 0, scad: 0 });
       x.dov += num(r.importo_dovuto); x.ver += num(r.versato); x.res += num(r.residuo); if (r.stato === 'Scaduto') x.scad++;
     });
     const sit = (x) => (x.dov === 0 ? 'Esente' : x.res <= 0 ? 'In regola' : x.scad > 0 ? 'Con scaduti' : 'In attesa');
@@ -400,14 +471,15 @@
     const disegna = () => {
       const q = $('#r-q').value.trim().toLowerCase();
       const f = fr.filter((x) => !q || x.nome.toLowerCase().includes(q));
-      $('#r-righe').innerHTML = f.length ? f.map((x) => `<tr><td><b>${esc(x.nome)}</b></td><td class="num">${eur(x.dov)}</td><td class="num">${eur(x.res)}</td><td>${L.badgeStato(sit(x), sit(x))}</td></tr>`).join('')
+      $('#r-righe').innerHTML = f.length ? f.map((x) => `<tr><td><b>${linkFratello(x.id, x.nome)}</b></td><td class="num">${eur(x.dov)}</td><td class="num">${eur(x.res)}</td><td>${L.badgeStato(sit(x), sit(x))}</td></tr>`).join('')
         : '<tr><td colspan="4"><div class="empty">Nessun risultato.</div></td></tr>';
+      collegaLinkFratello(c);
     };
     $('#r-q').addEventListener('input', disegna);
     disegna();
   }
 
-  L.pagamenti = { pag, modal, avviso, leggiImporto, fmtInput, opzioni, fratelliPag, eur, num, canPay, BADGE, campoFratello, idFratello, vocePerCodice };
+  L.pagamenti = { schedaFratello, linkFratello, collegaLinkFratello, pag, modal, avviso, leggiImporto, fmtInput, opzioni, fratelliPag, eur, num, canPay, BADGE, campoFratello, idFratello, vocePerCodice };
 
   /* ---------- vista principale ---------- */
   L.viste.pagamenti = async function (v, parti) {

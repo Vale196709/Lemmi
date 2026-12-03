@@ -215,6 +215,10 @@ create table if not exists public.import_estratti (
   note text,
   caricato_da uuid default auth.uid(),
   creato_il timestamp with time zone not null default now(),
+  file_path text,
+  file_tipo text,
+  dimensione bigint,
+  conto text,
   constraint import_estratti_pkey PRIMARY KEY (id)
 );
 alter table public.import_estratti enable row level security;

@@ -942,3 +942,7 @@ a.tn-link:hover b { text-decoration: underline; }
   .pl-sep { border-left-color: #888; }
   .pcorsie { overflow: visible; }
 }
+
+/* Tesoreria: scheda economica del Fratello */
+.sf-h { font-size: 13px; margin: 14px 0 6px; color: var(--label); text-transform: uppercase; letter-spacing: .03em; }
+.sf-anno h2 small { font-weight: 400; }
