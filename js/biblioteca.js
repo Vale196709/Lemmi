@@ -139,6 +139,11 @@
         for (let i = 0; i < files.length; i++) {
           let file = files[i];
           const etichetta = `(${i + 1}/${files.length}) ${file.name}`;
+          prog.textContent = 'Controllo ' + etichetta + '…';
+          if (!(await window.LemmiDoppioni.controlla(state.sb, { tabella: 'biblioteca', colonna: 'file_nome', nome: file.name, data: 'creato_il', titolo: 'titolo', cosa: 'titolo', inLista: files.slice(0, i).map((x) => x.name) }))) {
+            esiti.push(file.name + ': non caricato (esiste già un file con lo stesso nome)');
+            continue;
+          }
           let caricato = null;
           try {
             let tipo = file.type || 'application/octet-stream';

@@ -1,9 +1,10 @@
 /* Lemmi - versione dell'app. DA AGGIORNARE a ogni aggiornamento: numero, data e una riga in "storia".
  * Compare in fondo al menu laterale (per tutti) e in Info di sistema > Stato del sistema (amministratore). */
 window.LEMMI_VERSIONE = {
-  numero: '0.75.0',
-  data: '2026-12-01',               // data dell'ultimo aggiornamento (aaaa-mm-gg)
+  numero: '0.76.0',
+  data: '2026-12-03',               // data dell'ultimo aggiornamento (aaaa-mm-gg)
   storia: [
+    { n: '0.76.0', data: '2026-12-03', t: 'Avviso di file doppio: prima di caricare una tavola (anche dall’area del Fratello), un file in Biblioteca, un documento del bussante o un modello della Loggia, l’app controlla se c’è già un file con lo stesso nome (maiuscole e ZIP non contano) e chiede «Carica comunque» o «Annulla»; il file già presente non viene mai toccato' },
     { n: '0.75.0', data: '2026-12-01', t: 'Convocazioni per e-mail: pulsante «E-mail» accanto a WhatsApp nel Calendario e nella modalità Tornata, con anteprima modificabile, Fratelli attivi in copia nascosta, elenco di chi non ha un’e-mail valida, apertura nel proprio programma di posta (nessuna password nell’app) e «Segna come inviata» con registro degli invii e stato «Convocata»; link Meet ricorrente per le conferenze via web in Configurazione › Loggia; controllo delle e-mail scritte male o doppie in «Dati da controllare». Script SQL 58' },
     { n: '0.74.0', data: '2026-11-27', t: '«Novità» in cima al Cruscotto e alla scheda del Fratello: ultimi 3 documenti pubblicati negli ultimi 30 giorni (tavole e Biblioteca) con data e ora, solo quelli che il profilo può leggere; «Ho visto» li nasconde finché non ne arriva uno nuovo (script 57)' },
     { n: '0.73.0', data: '2026-11-26', t: 'Riordino degli stili, senza cambi visibili: foglio di stile diviso in 15 sezioni con indice, regole per il telefono raccolte in un solo punto, colori solo nelle variabili, tolte le regole doppie o mai usate; 331 stili scritti nel codice sostituiti da classi brevi (es. mt-14, w-auto)' },

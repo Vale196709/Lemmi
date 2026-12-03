@@ -145,6 +145,7 @@
           const ext = estensione(file.name);
           if (!MIME[ext]) return errore('Formato non ammesso: usa PDF, Word (doc, docx), ODT o testo.');
           if (file.size > MAX_BYTE) return errore('Il file supera i 10 MB.');
+          if (!(await window.LemmiDoppioni.controlla(state.sb, { tabella: 'lavori', colonna: 'file_nome', nome: file.name, data: 'created_at', titolo: 'titolo', cosa: 'tavola', escludi: nuovo ? null : l.id }))) return errore('Caricamento annullato: esiste già un file con lo stesso nome.');
           const pr = await L.zipFile.prepara(file);
           const path = L.zipFile.suffisso(id + '/' + Date.now() + '_' + nomeSicuro(file.name), pr.zippato);
           try { chk(await state.sb.storage.from(BUCKET).upload(path, pr.blob, { contentType: pr.zippato ? 'application/zip' : MIME[ext], upsert: false })); }

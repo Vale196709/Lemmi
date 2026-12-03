@@ -101,6 +101,7 @@
         ext = estensione(file.name);
         if (!MIME[ext]) return errore('Formato non ammesso: usa PDF, Word (doc, docx), ODT o testo.');
         if (file.size > MAX_BYTE) return errore('Il file supera i 10 MB.');
+        if (!(await window.LemmiDoppioni.controlla(state.sb, { tabella: 'lavori', colonna: 'file_nome', nome: file.name, data: 'created_at', titolo: 'titolo', cosa: 'tavola', escludi: lavoro ? lavoro.id : null }))) return errore('Caricamento annullato: esiste già un file con lo stesso nome.');
       }
       b.disabled = true; b.textContent = 'Salvataggio…';
       let path = null;

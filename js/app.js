@@ -979,6 +979,7 @@
       let percorso = null;
       if (file.size > MAX_FILE) { toast(file.name + ': supera i 10 MB.', 'bad'); continue; }
       if (!/^(application\/pdf|image\/jpeg|image\/png)$/.test(file.type)) { toast(file.name + ': formato non consentito.', 'bad'); continue; }
+      if (!(await window.LemmiDoppioni.controlla(state.sb, { tabella: 'documenti', colonna: 'nome_file', nome: file.name, data: 'creato_il', filtro: { bussante_id: bid }, inLista: files.slice(0, files.indexOf(file)).map((x) => x.name) }))) { toast(file.name + ': non caricato.', 'warn'); continue; }
       try {
         const pr = await window.Lemmi.zipFile.prepara(file);
         percorso = window.Lemmi.zipFile.suffisso(`bussanti/${bid}/${tipo}/${Date.now()}-${nomeFile(file.name)}`, pr.zippato);

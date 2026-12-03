@@ -146,6 +146,7 @@
     const ext = (file.name.split('.').pop() || '').toLowerCase();
     if (!ESTENSIONI.includes(ext)) { err.textContent = 'Formato non consentito (.' + ext + ').'; return; }
     if (file.size > MAX_FILE) { err.textContent = 'Il file supera i 10 MB.'; return; }
+    if (!(await window.LemmiDoppioni.controlla(state.sb, { tabella: 'modelli_loggia', colonna: 'file_nome', nome: file.name, data: 'creato_il', titolo: 'nome', cosa: 'modello' }))) { err.textContent = 'Caricamento annullato: esiste già un modello con lo stesso nome di file.'; return; }
     const btn = $('button[type=submit]', form); btn.disabled = true;
     const categoria = form.elements.categoria.value;
     let path;
