@@ -114,6 +114,7 @@
     $$('details.menu-az', c).forEach((d) => {
       d.addEventListener('toggle', () => {
         if (!d.open) return;
+        d.dataset.aperto = String(Date.now());
         $$('details.menu-az[open]').forEach((o) => { if (o !== d) o.open = false; });
         const pop = $('.menu-pop', d), r = $('summary', d).getBoundingClientRect();
         pop.style.top = '0px'; pop.style.left = '0px';
@@ -122,6 +123,8 @@
         pop.style.top = Math.max(8, sotto ? r.bottom + 4 : r.top - 4 - h) + 'px';
         pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)) + 'px';
       });
+      // l'istante del clic (l'evento «toggle» arriva dopo l'eventuale scorrimento della pagina)
+      $('summary', d).addEventListener('click', () => { d.dataset.aperto = String(Date.now()); });
       $$('.menu-pop button', d).forEach((b) => b.addEventListener('click', () => { d.open = false; }));
     });
   }
@@ -130,7 +133,8 @@
     const chiudiTutti = (e) => $$('details.menu-az[open]').forEach((d) => { if (!e || !d.contains(e.target)) d.open = false; });
     document.addEventListener('click', chiudiTutti);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') chiudiTutti(); });
-    window.addEventListener('scroll', () => chiudiTutti(), true);
+    // sul telefono aprire il menu può far scorrere la pagina da sola: nei primi istanti lo scorrimento non lo chiude
+    window.addEventListener('scroll', () => $$('details.menu-az[open]').forEach((d) => { if (Date.now() - Number(d.dataset.aperto || 0) > 500) d.open = false; }), true);
     window.addEventListener('resize', () => chiudiTutti());
   }
 
@@ -341,7 +345,7 @@
           <td>${L.badgeStato(x.stato_riconciliazione, st[0])}</td>
           <td class="act">${canPay() ? menuAzioni([
             entrata && x.stato_riconciliazione === 'da_riconciliare' ? `<button type="button" data-lega="${esc(x.id)}">Collega versamento</button>` : '',
-            x.stato_riconciliazione !== 'ignorato' && (!entrata || x.stato_riconciliazione === 'da_riconciliare') ? `<button type="button" data-cat="${esc(x.id)}">Categoria</button>` : '',
+            x.stato_riconciliazione !== 'ignorato' ? `<button type="button" data-cat="${esc(x.id)}">Categoria</button>` : '',
             cs.tesoreria2 ? `<button type="button" data-evt="${esc(x.id)}">Evento</button>` : '',
             x.stato_riconciliazione === 'da_riconciliare' ? `<button type="button" data-ign="${esc(x.id)}">Ignora</button>` : '',
             x.stato_riconciliazione === 'ignorato' ? `<button type="button" data-rip="${esc(x.id)}">Ripristina</button>` : '',

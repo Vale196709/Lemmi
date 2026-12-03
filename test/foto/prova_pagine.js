@@ -188,6 +188,13 @@ const SCHERMI = [{ nome: 'computer', viewport: { width: 1366, height: 860 } }, {
             await pg.click('.modal [data-chiudi]');
           }
         }
+        // Conto di Loggia: il pulsante «⋯» di una riga apre il menu delle azioni
+        if (h === 'pagamenti' && await pg.$('details.menu-az summary')) {
+          await pg.click('details.menu-az summary'); await pg.waitForTimeout(250);
+          if (!(await pg.isVisible('details.menu-az[open] .menu-pop'))) esito.fuori.push('Conto di Loggia: il menu «⋯» delle azioni non si apre');
+          else await pg.screenshot({ path: path.join(cartellaFoto, nome + '_menu-azioni.png') });
+          await pg.keyboard.press('Escape');
+        }
         if (prova.ruolo === 'fratello' && h === '' && await pg.$('#tv-carica')) {
           await pg.click('#tv-carica'); await pg.waitForTimeout(300);
           await pg.selectOption('#tv-chi', 'altro'); await pg.waitForTimeout(100);
