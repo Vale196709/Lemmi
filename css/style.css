@@ -985,3 +985,11 @@ details.menu-az .menu-pop button.pericolo { color: var(--bad); }
 .cg-riga { padding: 7px 0; }
 .cg-h { font-weight: 800; color: var(--gold-ink, var(--ink)); }
 .cg-cat { font-weight: 700; }
+.cg-quad { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.cg-quad > div { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.cg-quad > div span { font-weight: 700; font-size: .85rem; }
+.cg-quad > div b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.cg-quad > div small { color: var(--label); font-size: .75rem; }
+.cg-quad > div.ok { background: var(--ok-bg); }
+.cg-quad > div.ko { background: var(--gold-soft); }
+.cg-spieg { margin: 10px 0 0 18px; padding: 0; line-height: 1.7; }
