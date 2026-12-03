@@ -3711,8 +3711,8 @@ declare
   anno_c integer := extract(year from current_date)::int;
   attese integer;
 begin
-  if coalesce(public.ruolo_corrente()::text, '') not in ('amministratore', 'tesoriere', 'segretario') then
-    raise exception 'Operazione riservata ad amministratore, Tesoriere e Segretario.';
+  if coalesce(public.ruolo_corrente()::text, '') not in ('amministratore', 'tesoriere') then
+    raise exception 'Operazione riservata ad amministratore e Tesoriere.';
   end if;
   if p_rate not in (1, 2) then raise exception 'Le rate possono essere 1 o 2.'; end if;
   update public.fratelli set rate_capitazione = p_rate where id = p_fratello;
