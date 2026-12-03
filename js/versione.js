@@ -1,9 +1,10 @@
 /* Lemmi - versione dell'app. DA AGGIORNARE a ogni aggiornamento: numero, data e una riga in "storia".
  * Compare in fondo al menu laterale (per tutti) e in Info di sistema > Stato del sistema (amministratore). */
 window.LEMMI_VERSIONE = {
-  numero: '0.79.0',
+  numero: '0.80.0',
   data: '2026-12-03',               // data dell'ultimo aggiornamento (aaaa-mm-gg)
   storia: [
+    { n: '0.80.0', data: '2026-12-03', t: 'Capitazione automatica: all’apertura della Tesoreria le scadenze dell’anno si creano da sole (importo per età), in una o due rate secondo la scelta di ogni Fratello (nella sua scheda economica); nuovi Fratelli e cambi di data di nascita, stato o rate aggiornati in automatico; il pulsante «Genera capitazione» lascia il posto a «Ricalcola capitazione…» in fondo a Scadenze (script SQL 60)' },
     { n: '0.79.0', data: '2026-12-03', t: 'Menu riorganizzato: Cruscotto, Cerca, Segreteria (Calendario, Fratelli, Bussanti, Piè di lista, Storia, Libro Matricola, Verbali e presenze, Lavori e tavole, Elezioni cariche, Dati da completare, Diario della segreteria, Procedure, Template, Archivio cartaceo, Caselle e rinnovi, Relazione annuale), Tesoreria, Biblioteca, Info di sistema' },
     { n: '0.78.1', data: '2026-12-03', t: 'Conto di Loggia: le azioni di ogni movimento (Collega versamento, Categoria, Evento, Ignora, Ripristina, Elimina) sono raccolte nel pulsante «⋯», così la tabella non esce più dallo schermo' },
     { n: '0.78.0', data: '2026-12-03', t: 'Tesoreria: tolta la scheda Riepilogo; la situazione dei Fratelli è ora la vista «Per Fratello» della scheda Scadenze (interruttore «Per scadenza | Per Fratello»), con versato, numero di scadenze scadute, filtri per situazione e per voce e riga di totale' },

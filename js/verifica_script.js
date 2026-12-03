@@ -29,6 +29,7 @@
     { s: 57, cosa: '«Novità» nel Cruscotto', tipo: 'funzione', f: 'novita_documenti', a: { p_giorni: 1, p_limite: 1 } },
     { s: 58, cosa: 'Convocazioni per e-mail: registro degli invii e link Meet', tipo: 'tabella', t: 'invii_convocazione' },
     { s: 59, cosa: 'Estratti conto conservati in Tesoreria', tipo: 'colonna', t: 'import_estratti', c: 'file_path' },
+    { s: 60, cosa: 'Capitazione automatica in una o due rate', tipo: 'colonna', t: 'fratelli', c: 'rate_capitazione' },
   ];
 
   const mancante = (err) => {
