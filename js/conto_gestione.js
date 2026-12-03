@@ -112,6 +112,7 @@
       if (/quot[ae] (di )?associazion|quot[ae] (di )?ingresso|iniziazion/.test(t)) return { base: 'oblazioni', valore: r2(Math.max(0, imp - QUOTA_GOI)), nota: 'quota di associazione: ' + fmt(imp) + ' − ' + QUOTA_GOI + ' già nelle quote', fratelloQuota: trovaF(x) };
       if (/interess/.test(t)) return { base: 'oblazioni', valore: imp, nota: 'interessi' };
       if (/riaccredit/.test(t)) return { base: 'oblazioni', valore: imp, nota: 'riaccredito' };
+      if (/oblazion/.test(t)) return { base: 'oblazioni', valore: imp, nota: 'oblazione' };
       if (festa(x)) return { base: 'oblazioni', valore: imp, nota: 'agapi e feste' };
       return { base: '', valore: imp, nota: '' };
     };

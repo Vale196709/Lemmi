@@ -339,7 +339,7 @@
       $('#c-righe').innerHTML = f.length ? f.map((x) => {
         const entrata = Number(x.importo) > 0; const st = STATO[x.stato_riconciliazione] || ['—', 'gray'];
         return `<tr><td>${fmtData(x.data_operazione)}</td>
-          <td>${esc(x.descrizione)}${x.fratello ? ` <span class="badge info">${esc(x.fratello)}</span>` : ''}${x.evento_id && nomeEvento(x.evento_id) ? ` <span class="badge gold">${esc(nomeEvento(x.evento_id))}</span>` : ''}${x.bussante_id && nomeBussante(x.bussante_id) ? ` <span class="badge gray">Bussante: ${esc(nomeBussante(x.bussante_id))}</span>` : ''}${x.origine === 'manuale' ? ' <span class="badge gray">manuale</span>' : ''}${piuConti ? ` <span class="badge gray">${esc(contoDi(x))}</span>` : ''}${partita(x) ? ' <span class="badge gold">partita di giro</span>' : x.giroconto ? ' <span class="badge info">giroconto</span>' : ''}${x.note ? `<div class="hint">${esc(x.note)}</div>` : ''}</td>
+          <td>${esc(x.descrizione)}${x.fratello ? ` <span class="badge info">${esc(x.fratello)}</span>` : ''}${x.evento_id && nomeEvento(x.evento_id) ? ` <span class="badge gold">${esc(nomeEvento(x.evento_id))}</span>` : ''}${x.bussante_id && nomeBussante(x.bussante_id) ? ` <span class="badge gray">Bussante: ${esc(nomeBussante(x.bussante_id))}</span>` : ''}${x.origine === 'manuale' ? ' <span class="badge gray">manuale</span>' : ''}${piuConti ? ` <span class="badge gray">${esc(contoDi(x))}</span>` : ''}${figlioDi(x) || figli(x).length ? ' <span class="badge gray" title="Movimento di banca diviso in due parti con categorie diverse">diviso</span>' : ''}${partita(x) ? ' <span class="badge gold">partita di giro</span>' : x.giroconto ? ' <span class="badge info">giroconto</span>' : ''}${x.note ? `<div class="hint">${esc(x.note)}</div>` : ''}</td>
           <td>${x.categoria ? esc(x.categoria) : '<span class="muted">—</span>'}</td>
           <td class="num" style="color:${entrata ? 'var(--ok)' : 'var(--bad)'}"><b>${eur(x.importo)}</b></td>
           <td>${L.badgeStato(x.stato_riconciliazione, st[0])}</td>
@@ -347,6 +347,8 @@
             entrata && x.stato_riconciliazione === 'da_riconciliare' ? `<button type="button" data-lega="${esc(x.id)}">Collega versamento</button>` : '',
             x.stato_riconciliazione !== 'ignorato' ? `<button type="button" data-cat="${esc(x.id)}">Categoria</button>` : '',
             cs.tesoreria2 ? `<button type="button" data-evt="${esc(x.id)}">Evento</button>` : '',
+            x.stato_riconciliazione !== 'ignorato' && !figlioDi(x) ? `<button type="button" data-div="${esc(x.id)}">Dividi in due parti</button>` : '',
+            isAdmin() && (figlioDi(x) || figli(x).length) ? `<button type="button" data-riu="${esc(x.id)}">Riunisci le parti</button>` : '',
             x.stato_riconciliazione === 'da_riconciliare' ? `<button type="button" data-ign="${esc(x.id)}">Ignora</button>` : '',
             x.stato_riconciliazione === 'ignorato' ? `<button type="button" data-rip="${esc(x.id)}">Ripristina</button>` : '',
             isAdmin() && x.origine === 'manuale' ? `<button type="button" class="pericolo" data-delm="${esc(x.id)}">Elimina</button>` : '',
@@ -357,6 +359,8 @@
       $$('[data-lega]', c).forEach((b) => b.addEventListener('click', () => apriCollega(trova(b.dataset.lega), P).catch((e) => toast(messaggioErrore(e), 'bad'))));
       $$('[data-cat]', c).forEach((b) => b.addEventListener('click', () => apriCategoria(trova(b.dataset.cat), P).catch((e) => toast(messaggioErrore(e), 'bad'))));
       $$('[data-evt]', c).forEach((b) => b.addEventListener('click', () => apriEvento(trova(b.dataset.evt), P)));
+      $$('[data-div]', c).forEach((b) => b.addEventListener('click', () => apriDividi(trova(b.dataset.div), P)));
+      $$('[data-riu]', c).forEach((b) => b.addEventListener('click', () => riunisci(trova(b.dataset.riu)).catch((e) => toast(messaggioErrore(e), 'bad'))));
       $$('[data-ign]', c).forEach((b) => b.addEventListener('click', () => cambiaStato(b.dataset.ign, 'ignorato')));
       $$('[data-rip]', c).forEach((b) => b.addEventListener('click', () => cambiaStato(b.dataset.rip, 'da_riconciliare')));
       $$('[data-delm]', c).forEach((b) => b.addEventListener('click', () => eliminaManuale(b.dataset.delm, b.closest('tr'))));
@@ -414,6 +418,61 @@
     L.eliminaConAnnulla({ domanda: 'Eliminare questo movimento dal Conto di Loggia?', messaggio: 'Movimento eliminato', el: el || null, esegui: async () => chk(await state.sb.from('conto_movimenti').delete().eq('id', id)) });
   }
 
+
+
+  /* ---------- dividere un movimento in due parti (es. bonifico di 500 €: 260 partita di giro + 240 oblazione) ----------
+   * Il movimento originale tiene la prima parte (e la sua impronta, così i reimport non creano doppioni); la seconda
+   * parte diventa un movimento a sé, con riferimento «divisione:<id originale>». Il totale e i saldi non cambiano. */
+  const RIF_DIV = 'divisione:';
+  const figlioDi = (x) => (String(x.riferimento_banca || '').startsWith(RIF_DIV) ? String(x.riferimento_banca).slice(RIF_DIV.length) : null);
+  const figli = (x) => cs.mov.filter((m) => m.riferimento_banca === RIF_DIV + x.id);
+
+  function apriDividi(mov, P) {
+    const tot = Math.abs(Number(mov.importo)), segno = Number(mov.importo) < 0 ? -1 : 1;
+    const tipo = segno > 0 ? 'entrata' : 'uscita';
+    const lista = catPerTipo(tipo, true);
+    const sel = (id, val) => `<select id="${id}" name="${id}"><option value="">— nessuna —</option>${P.opzioni(lista.map((k) => ({ v: k.id, t: k.nome })), val || '')}</select>`;
+    const corpo = `<div class="form-grid">
+      <div class="f"><div class="kv"><div><span>Data</span><b>${fmtData(mov.data_operazione)}</b></div><div><span>Importo</span><b>${P.eur(mov.importo)}</b></div></div><div class="hint mt-6">${esc(mov.descrizione)}</div></div>
+      <div class="f s4"><label for="dv-imp1">Prima parte (€)</label><input id="dv-imp1" name="imp1" inputmode="decimal" placeholder="es. 260,00"></div>
+      <div class="f s8"><label for="dv-cat1">Categoria della prima parte</label>${sel('dv-cat1', mov.categoria_id)}</div>
+      <div class="f s4"><label for="dv-imp2">Seconda parte (€)</label><input id="dv-imp2" name="imp2" readonly style="background:var(--bg)"></div>
+      <div class="f s8"><label for="dv-cat2">Categoria della seconda parte</label>${sel('dv-cat2', '')}</div>
+      ${campo('nota', 'Nota (motivo della divisione)', '', { cls: 's12', ph: 'es. Serretti: 260 € restituiti dal GOI, 240 € oblazione' })}
+      <div class="f hint">Il totale resta ${P.eur(tot)} e il saldo del conto non cambia. Le due parti si possono riunire (amministratore).</div></div>`;
+    const m = P.modal('Dividi il movimento in due parti', corpo, {
+      conferma: 'Dividi',
+      onSubmit: async (f, chiudi, errore) => {
+        const p1 = P.leggiImporto(f.elements.imp1.value);
+        if (!(p1 > 0) || p1 >= tot - 0.004) return errore('La prima parte deve essere maggiore di zero e minore di ' + P.eur(tot) + '.');
+        const p2 = Math.round((tot - p1) * 100) / 100;
+        const c1 = f.elements['dv-cat1'].value || null, c2 = f.elements['dv-cat2'].value || null;
+        const nota = f.elements.nota.value.trim();
+        chk(await state.sb.from('conto_movimenti').insert({
+          conto: contoDi(mov), data_operazione: mov.data_operazione, data_valuta: mov.data_valuta || null, descrizione: mov.descrizione,
+          importo: segno * p2, impronta: 'divisione-' + mov.id + '-' + uuid(), origine: 'manuale', riferimento_banca: RIF_DIV + mov.id,
+          categoria_id: c2, fratello_id: mov.fratello_id || null, stato_riconciliazione: c2 ? 'riconciliato' : 'da_riconciliare',
+          note: ('Parte (' + P.eur(p2) + ') di un movimento di ' + P.eur(tot) + (nota ? ' · ' + nota : '')).slice(0, 500),
+        }));
+        chk(await state.sb.from('conto_movimenti').update({ importo: segno * p1, categoria_id: c1, stato_riconciliazione: c1 ? 'riconciliato' : mov.stato_riconciliazione,
+          note: ('Parte (' + P.eur(p1) + ') di un movimento di ' + P.eur(tot) + (nota ? ' · ' + nota : '') + (mov.note ? ' · ' + mov.note : '')).slice(0, 500) }).eq('id', mov.id));
+        chiudi(); toast('Movimento diviso in ' + P.eur(p1) + ' + ' + P.eur(p2), 'ok'); L.route();
+      },
+    });
+    const i1 = $('#dv-imp1', m.ov), i2 = $('#dv-imp2', m.ov);
+    i1.addEventListener('input', () => { const v = P.leggiImporto(i1.value); i2.value = v > 0 && v < tot ? P.fmtInput(Math.round((tot - v) * 100) / 100) : ''; });
+  }
+
+  async function riunisci(mov) {
+    const padreId = figlioDi(mov) || mov.id;
+    const padre = cs.mov.find((m) => m.id === padreId), parti = cs.mov.filter((m) => m.riferimento_banca === RIF_DIV + padreId);
+    if (!padre || !parti.length) throw new Error('Non trovo tutte le parti di questo movimento (forse sono in un altro anno).');
+    const tot = Math.round((Number(padre.importo) + parti.reduce((a, m) => a + Number(m.importo), 0)) * 100) / 100;
+    if (!(await window.LemmiDialogo.chiedi('Riunire le parti del movimento?\nTorna un solo movimento di ' + L.eur(tot) + ' con la categoria della prima parte.', { ok: 'Riunisci' }))) return;
+    chk(await state.sb.from('conto_movimenti').update({ importo: tot, note: null }).eq('id', padre.id));
+    chk(await state.sb.from('conto_movimenti').delete().in('id', parti.map((m) => m.id)));
+    toast('Parti riunite', 'ok'); L.route();
+  }
 
   /* ---------- estratti conto conservati (archivio «estratti-conto», script 59) ---------- */
   const ARCH_ESTRATTI = 'estratti-conto';
