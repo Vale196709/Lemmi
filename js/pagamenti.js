@@ -12,7 +12,7 @@
   const STATI = ['Scaduto', 'Da pagare', 'Parziale', 'Pagato', 'Esente'];
   const BADGE = { Pagato: 'ok', Scaduto: 'bad', Parziale: 'warn', 'Da pagare': 'info', Esente: 'gray', 'In regola': 'ok', 'Con scaduti': 'bad', 'In attesa': 'warn' };
   const MODALITA = ['contanti', 'bonifico', 'carta', 'assegno', 'altro'];
-  const pag = { anno: new Date().getFullYear(), righe: [], vers: [], coll: [], voci: [], anni: [], fratelli: null, filtri: { q: '', stato: '', voce: '' } };
+  const pag = { anno: new Date().getFullYear(), righe: [], vers: [], coll: [], voci: [], anni: [], fratelli: null, filtri: { q: '', stato: '', voce: '' }, vista: 'scadenza' };
 
   L.tabsPagamenti = [];
 
@@ -397,16 +397,26 @@
     };
   }
 
+  const SITUAZIONI = ['Con scaduti', 'In attesa', 'In regola', 'Esente'];
+  const situazione = (x) => (x.dov === 0 ? 'Esente' : x.res <= 0.004 ? 'In regola' : x.scad > 0 ? 'Con scaduti' : 'In attesa');
+
   function tabScadenze() {
     const c = $('#p-corpo');
+    const perFr = pag.vista === 'fratello';
     const voci = Array.from(new Set(pag.righe.map((r) => r.voce)));
-    c.innerHTML = `<div class="actions mb-14">
+    if (perFr && pag.filtri.stato && !SITUAZIONI.includes(pag.filtri.stato)) pag.filtri.stato = '';
+    if (!perFr && pag.filtri.stato && !STATI.includes(pag.filtri.stato)) pag.filtri.stato = '';
+    const stati = perFr ? SITUAZIONI : STATI;
+    c.innerHTML = `<div class="pvista" role="group" aria-label="Vista"><button type="button" class="ppill${perFr ? '' : ' on'}" data-vista="scadenza">Per scadenza</button><button type="button" class="ppill${perFr ? ' on' : ''}" data-vista="fratello">Per Fratello</button></div>
+      <div class="actions mb-14">
       <div class="searchbar">${IC.search}<input id="p-q" type="search" placeholder="Cerca un Fratello…" value="${esc(pag.filtri.q)}"></div>
-      <select id="p-stato" class="w-auto"><option value="">Tutti gli stati</option>${opzioni(STATI.map((x) => ({ v: x, t: x })), pag.filtri.stato)}</select>
+      <select id="p-stato" class="w-auto"><option value="">${perFr ? 'Tutte le situazioni' : 'Tutti gli stati'}</option>${opzioni(stati.map((x) => ({ v: x, t: x })), pag.filtri.stato)}</select>
       <select id="p-voce" class="w-auto"><option value="">Tutte le voci</option>${opzioni(voci.map((x) => ({ v: x, t: x })), pag.filtri.voce)}</select>
       <span class="muted" id="p-conta"></span></div>
-      <div class="table-wrap"><table><thead><tr><th>Fratello</th><th>Voce</th><th>Età</th><th class="num">Dovuto</th><th class="num">Versato</th><th class="num">Residuo</th><th>Scadenza</th><th>Stato</th><th></th></tr></thead><tbody id="p-righe"></tbody></table></div>`;
-    const disegna = () => {
+      ${perFr ? '<div class="table-wrap"><table><thead><tr><th>Fratello</th><th class="num">Dovuto</th><th class="num">Versato</th><th class="num">Residuo</th><th class="num">Scadute</th><th>Situazione</th></tr></thead><tbody id="p-righe"></tbody><tfoot id="p-tot"></tfoot></table></div>'
+        : '<div class="table-wrap"><table><thead><tr><th>Fratello</th><th>Voce</th><th>Età</th><th class="num">Dovuto</th><th class="num">Versato</th><th class="num">Residuo</th><th>Scadenza</th><th>Stato</th><th></th></tr></thead><tbody id="p-righe"></tbody></table></div>'}`;
+    const vuoto = (n) => `<tr><td colspan="${n}"><div class="empty">${IC.inbox}<div>${pag.righe.length ? 'Nessun risultato.' : 'Nessuna scadenza per il ' + pag.anno + '.' + (canPay() ? ' Usa «Genera capitazione» per crearle.' : '')}</div></div></td></tr>`;
+    const disegnaScadenze = () => {
       const q = pag.filtri.q.trim().toLowerCase();
       const f = pag.righe.filter((r) => (!q || r.fratello.toLowerCase().includes(q)) && (!pag.filtri.stato || r.stato === pag.filtri.stato) && (!pag.filtri.voce || r.voce === pag.filtri.voce));
       $('#p-conta').textContent = f.length + (f.length === 1 ? ' scadenza' : ' scadenze');
@@ -417,11 +427,31 @@
         <td class="num">${eur(r.importo_dovuto)}</td><td class="num">${eur(r.versato)}</td><td class="num"><b>${eur(r.residuo)}</b></td>
         <td>${fmtData(r.data_scadenza)}</td><td>${L.badgeStato(sv, sv)}</td>
         <td class="act">${canPay() ? `${num(r.residuo) > 0 ? `<button class="btn ghost small" data-ver="${esc(r.id)}">Versamento</button> ` : ''}<button class="btn ghost small" data-mod="${esc(r.id)}">Modifica</button>` : ''}</td></tr>`; }).join('')
-        : `<tr><td colspan="9"><div class="empty">${IC.inbox}<div>${pag.righe.length ? 'Nessun risultato.' : 'Nessuna scadenza per il ' + pag.anno + '.' + (canPay() ? ' Usa «Genera capitazione» per crearle.' : '')}</div></div></td></tr>`;
+        : vuoto(9);
       $$('[data-ver]', c).forEach((b) => b.addEventListener('click', () => apriVersamento(pag.righe.find((x) => x.id === b.dataset.ver))));
       $$('[data-mod]', c).forEach((b) => b.addEventListener('click', () => apriModifica(pag.righe.find((x) => x.id === b.dataset.mod))));
       collegaLinkFratello(c);
     };
+    // una riga per Fratello (ex scheda «Riepilogo»): chi deve di più in cima; il filtro per voce restringe i conti
+    const disegnaFratelli = () => {
+      const q = pag.filtri.q.trim().toLowerCase();
+      const per = {};
+      pag.righe.filter((r) => !pag.filtri.voce || r.voce === pag.filtri.voce).forEach((r) => {
+        const x = per[r.fratello_id] || (per[r.fratello_id] = { id: r.fratello_id, nome: r.fratello, dov: 0, ver: 0, res: 0, scad: 0 });
+        x.dov += num(r.importo_dovuto); x.ver += num(r.versato); x.res += num(r.residuo); if (r.stato === 'Scaduto') x.scad++;
+      });
+      const tutti = Object.values(per).sort((a, b) => b.res - a.res || a.nome.localeCompare(b.nome));
+      const f = tutti.filter((x) => (!q || x.nome.toLowerCase().includes(q)) && (!pag.filtri.stato || situazione(x) === pag.filtri.stato));
+      const nScad = tutti.filter((x) => situazione(x) === 'Con scaduti').length;
+      $('#p-conta').textContent = f.length + (f.length === 1 ? ' Fratello' : ' Fratelli') + (nScad ? ' · ' + nScad + ' con scaduti' : '');
+      $('#p-righe').innerHTML = f.length ? f.map((x) => { const st = situazione(x); return `<tr class="${st === 'Con scaduti' ? 'st-bad' : ''}"><td><b>${linkFratello(x.id, x.nome)}</b></td>
+        <td class="num">${eur(x.dov)}</td><td class="num">${eur(x.ver)}</td><td class="num"><b>${eur(x.res)}</b></td><td class="num">${x.scad || '—'}</td><td>${L.badgeStato(st, st)}</td></tr>`; }).join('') : vuoto(6);
+      const som = (k) => f.reduce((a, x) => a + x[k], 0);
+      $('#p-tot').innerHTML = f.length > 1 ? `<tr><td><b>Totale</b></td><td class="num"><b>${eur(som('dov'))}</b></td><td class="num"><b>${eur(som('ver'))}</b></td><td class="num"><b>${eur(som('res'))}</b></td><td class="num"><b>${som('scad') || '—'}</b></td><td></td></tr>` : '';
+      collegaLinkFratello(c);
+    };
+    const disegna = perFr ? disegnaFratelli : disegnaScadenze;
+    $$('[data-vista]', c).forEach((b) => b.addEventListener('click', () => { if (pag.vista !== b.dataset.vista) { pag.vista = b.dataset.vista; tabScadenze(); } }));
     $('#p-q').addEventListener('input', (e) => { pag.filtri.q = e.target.value; disegna(); });
     $('#p-stato').addEventListener('change', (e) => { pag.filtri.stato = e.target.value; disegna(); });
     $('#p-voce').addEventListener('change', (e) => { pag.filtri.voce = e.target.value; disegna(); });
@@ -447,45 +477,14 @@
     }));
   }
 
-  function tabRiepilogo() {
-    const c = $('#p-corpo');
-    const per = {};
-    pag.righe.forEach((r) => {
-      const x = per[r.fratello_id] || (per[r.fratello_id] = { id: r.fratello_id, nome: r.fratello, dov: 0, ver: 0, res: 0, scad: 0 });
-      x.dov += num(r.importo_dovuto); x.ver += num(r.versato); x.res += num(r.residuo); if (r.stato === 'Scaduto') x.scad++;
-    });
-    const sit = (x) => (x.dov === 0 ? 'Esente' : x.res <= 0 ? 'In regola' : x.scad > 0 ? 'Con scaduti' : 'In attesa');
-    const fr = Object.values(per).sort((a, b) => b.res - a.res || a.nome.localeCompare(b.nome));
-    const pv = {};
-    pag.righe.forEach((r) => {
-      const x = pv[r.voce] || (pv[r.voce] = { dov: 0, ver: 0, res: 0 });
-      x.dov += num(r.importo_dovuto); x.ver += num(r.versato); x.res += num(r.residuo);
-    });
-    c.innerHTML = `<div class="grid cols-2">
-      <div class="card"><h2>Per voce</h2><div class="table-wrap"><table><thead><tr><th>Voce</th><th class="num">Dovuto</th><th class="num">Versato</th><th class="num">Residuo</th></tr></thead><tbody>
-        ${Object.entries(pv).map(([k, x]) => `<tr><td><b>${esc(k)}</b></td><td class="num">${eur(x.dov)}</td><td class="num">${eur(x.ver)}</td><td class="num">${eur(x.res)}</td></tr>`).join('') || '<tr><td colspan="4"><div class="empty">Nessun dato.</div></td></tr>'}
-      </tbody></table></div></div>
-      <div class="card"><h2>Situazione dei Fratelli <small>${fr.filter((x) => sit(x) === 'Con scaduti').length} con scaduti</small></h2>
-        <div class="searchbar" style="margin-bottom:12px;max-width:none">${IC.search}<input id="r-q" type="search" placeholder="Cerca un Fratello…"></div>
-        <div class="table-wrap"><table><thead><tr><th>Fratello</th><th class="num">Dovuto</th><th class="num">Residuo</th><th>Situazione</th></tr></thead><tbody id="r-righe"></tbody></table></div></div></div>`;
-    const disegna = () => {
-      const q = $('#r-q').value.trim().toLowerCase();
-      const f = fr.filter((x) => !q || x.nome.toLowerCase().includes(q));
-      $('#r-righe').innerHTML = f.length ? f.map((x) => `<tr><td><b>${linkFratello(x.id, x.nome)}</b></td><td class="num">${eur(x.dov)}</td><td class="num">${eur(x.res)}</td><td>${L.badgeStato(sit(x), sit(x))}</td></tr>`).join('')
-        : '<tr><td colspan="4"><div class="empty">Nessun risultato.</div></td></tr>';
-      collegaLinkFratello(c);
-    };
-    $('#r-q').addEventListener('input', disegna);
-    disegna();
-  }
-
   L.pagamenti = { schedaFratello, linkFratello, collegaLinkFratello, pag, modal, avviso, leggiImporto, fmtInput, opzioni, fratelliPag, eur, num, canPay, BADGE, campoFratello, idFratello, vocePerCodice };
 
   /* ---------- vista principale ---------- */
   L.viste.pagamenti = async function (v, parti) {
     const extra = L.tabsPagamenti.filter((t) => t.ruoli.includes(state.profilo.ruolo));
     const MOSTRA_VERSAMENTI = false;     // scheda «Versamenti» nascosta per ora: per riattivarla basta mettere true
-    const elenco = extra.map((t) => ({ id: t.id, titolo: t.titolo })).concat([{ id: 'scadenze', titolo: 'Scadenze' }, { id: 'riepilogo', titolo: 'Riepilogo' }], MOSTRA_VERSAMENTI ? [{ id: 'versamenti', titolo: 'Versamenti' }] : []);
+    const elenco = extra.map((t) => ({ id: t.id, titolo: t.titolo })).concat([{ id: 'scadenze', titolo: 'Scadenze' }], MOSTRA_VERSAMENTI ? [{ id: 'versamenti', titolo: 'Versamenti' }] : []);
+    if (parti[1] === 'riepilogo') { pag.vista = 'fratello'; parti = [parti[0], 'scadenze']; }   // vecchio indirizzo: ora è la vista «Per Fratello» di Scadenze
     const tab = elenco.some((t) => t.id === parti[1]) ? parti[1] : elenco[0].id;
     const tabExtra = extra.find((t) => t.id === tab);
     await carica(pag.anno);
@@ -505,6 +504,6 @@
       $('#b-gen').onclick = () => apriGenera().catch((e) => toast(messaggioErrore(e), 'bad'));
     }
     if (tabExtra) await tabExtra.render($('#p-corpo'), L.pagamenti);
-    else if (tab === 'scadenze') tabScadenze(); else if (tab === 'versamenti') tabVersamenti(); else tabRiepilogo();
+    else if (tab === 'versamenti') tabVersamenti(); else tabScadenze();
   };
 })();
