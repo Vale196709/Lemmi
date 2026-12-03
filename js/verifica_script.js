@@ -30,6 +30,7 @@
     { s: 58, cosa: 'Convocazioni per e-mail: registro degli invii e link Meet', tipo: 'tabella', t: 'invii_convocazione' },
     { s: 59, cosa: 'Estratti conto conservati in Tesoreria', tipo: 'colonna', t: 'import_estratti', c: 'file_path' },
     { s: 60, cosa: 'Capitazione automatica in una o due rate', tipo: 'colonna', t: 'fratelli', c: 'rate_capitazione' },
+    { s: 61, cosa: 'Conto gestione salvato nel database', tipo: 'tabella', t: 'conto_gestione' },
   ];
 
   const mancante = (err) => {

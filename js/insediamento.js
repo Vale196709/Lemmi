@@ -9,13 +9,9 @@
   const UFF = [['segretarioAgg', 'Segretario aggiunto'], ['oratoreAgg', 'Oratore aggiunto'], ['tesoriereAgg', 'Tesoriere aggiunto'], ['esperto', 'Esperto'], ['maestroCerimonie', 'Maestro delle Cerimonie'],
     ['primoDiacono', 'Primo Diacono'], ['secondoDiacono', 'Secondo Diacono'], ['portastendardo', 'Portastendardo'], ['ospedaliere', 'Ospedaliere'], ['elemosiniere', 'Elemosiniere'],
     ['copritoreInterno', 'Copritore Interno'], ['copritoreEsterno', 'Copritore Esterno'], ['architettoRevisore', 'Architetto Revisore']];
-  const VOCI_ENT = [['capitazioni', 'Capitazioni'], ['quoteIniz', 'Quote iniziazioni, promozioni, ecc.'], ['oblazioni', 'Oblazioni ed eventuali quote di Loggia'], ['residuoPrec', 'Residuo gestioni precedenti']];
-  const VOCI_USC = [['capGoi', 'Capitazioni al G.O.I.'], ['quoteNo', 'Quote per N.O. al G.O.I.'], ['capCollegio', 'Capitazioni al Collegio'], ['speseLocali', 'Spese locali'], ['speseGestione', 'Spese gestione']];
   const MAIL = { anagrafe: 'anagrafe@grandeoriente.it', gran: 'gran.segreteria@grandeoriente.it', spedizioni: 'ufficio.spedizioni@grandeoriente.it' };
 
   /* ---------- utilità ---------- */
-  const eur2 = (n) => L.eur(n).replace(/\s*€$/, '');                         // 1.234,56 senza simbolo (il modulo ha già l'€)
-  const leggi = (t) => { let x = String(t || '').trim().replace(/\s/g, ''); if (!x) return 0; if (x.includes(',')) x = x.replace(/\./g, '').replace(',', '.'); const n = Number(x); return Number.isFinite(n) ? n : NaN; };
   const dataLunga = (iso, MESI) => { if (!iso) return ''; const [a, m, g] = iso.split('-'); return Number(g) + ' ' + MESI[Number(m) - 1] + ' ' + a; };
   const imposta = (obj, percorso, val) => { const p = percorso.split('.'); let o = obj; p.slice(0, -1).forEach((k) => { o = o[k] = o[k] || {}; }); o[p[p.length - 1]] = val; };
   const prendi = (obj, percorso) => percorso.split('.').reduce((o, k) => (o ? o[k] : undefined), obj);
@@ -65,34 +61,6 @@
     return righe.join(' ');
   }
 
-  async function calcolaConto(Y) {
-    const sb = state.sb, dal = Y + '-01-01', al = Y + '-12-31';
-    const [mov, vers, sal] = await Promise.all([
-      ok(sb.from('v_conto_movimenti').select('*').gte('data_operazione', dal).lte('data_operazione', al)).then((r) => r && r.filter((x) => !x.giroconto)),
-      ok(sb.from('v_versamenti_elenco').select('voce,importo,data_versamento').gte('data_versamento', dal).lte('data_versamento', al)),
-      ok(sb.from('conto_saldi').select('*').lte('data', (Y - 1) + '-12-31').order('data', { ascending: false })),
-    ]);
-    if (!mov) throw new Error('Non riesco a leggere il Conto di Loggia con i tuoi permessi.');
-    const cat = (x) => L.elezioni.norm(x.categoria || '');
-    const sommaUsc = (re) => mov.filter((x) => Number(x.importo) < 0 && re.test(cat(x))).reduce((a, x) => a - Number(x.importo), 0);
-    const totE = mov.filter((x) => Number(x.importo) > 0).reduce((a, x) => a + Number(x.importo), 0);
-    const totU = mov.filter((x) => Number(x.importo) < 0).reduce((a, x) => a - Number(x.importo), 0);
-    const perVoce = (re) => (vers || []).filter((x) => re.test(L.elezioni.norm(x.voce || ''))).reduce((a, x) => a + Number(x.importo), 0);
-    const capitazioni = perVoce(/capitazion/);
-    const tronco = perVoce(/tronco|vedova/);
-    const quoteIngresso = mov.filter((x) => Number(x.importo) > 0 && /quote di ingresso/.test(cat(x))).reduce((a, x) => a + Number(x.importo), 0);
-    const quoteIniz = quoteIngresso + perVoce(/aumento|promoz|iniziazion/);
-    const oblazioni = Math.max(0, totE - capitazioni - quoteIniz - tronco);
-    const capGoi = sommaUsc(/versamento capitazioni al goi/), quoteNo = sommaUsc(/ammissione goi|passaggi di grado/), capCollegio = sommaUsc(/collegio dei mm/);
-    const speseLocali = sommaUsc(/\b(local|affitt|sede|tempio)/);
-    const beneficenza = sommaUsc(/benefic/);
-    const speseGestione = Math.max(0, totU - capGoi - quoteNo - capCollegio - speseLocali - beneficenza);
-    // residuo dell'anno precedente: ultimo saldo di ogni conto al 31/12, sommati
-    const ultimiSal = {}; (sal || []).forEach((x) => { const k = x.conto || 'BancoPosta'; if (!ultimiSal[k]) ultimiSal[k] = x; });
-    const residuoPrec = Object.values(ultimiSal).reduce((a, x) => a + Number(x.saldo), 0);
-    return { capitazioni, quoteIniz, oblazioni, residuoPrec, capGoi, quoteNo, capCollegio, speseLocali, speseGestione, troncoEntrate: tronco, beneficenza, residuoNoto: !!(sal && sal[0]) };
-  }
-
   /* ---------- riquadro ---------- */
   L.elezioniExtra = L.elezioniExtra || [];
   L.elezioniExtra.push(async (box) => {
@@ -112,10 +80,9 @@
       const v = o.data ? isoToIt(val) : (val == null ? '' : val);
       return `<div class="f ${o.cls || 's6'}"><label>${esc(label)}</label><input data-ins="${percorso}" ${o.data ? 'data-date="1" inputmode="numeric" maxlength="10" placeholder="gg/mm/aaaa" autocomplete="off"' : ''} ${o.list ? 'list="dl-ins-m" autocomplete="off"' : ''} ${o.ro ? 'readonly' : ''} value="${esc(v)}" ${o.ph ? `placeholder="${esc(o.ph)}"` : ''}></div>`;
     };
-    const euro = (percorso, label, ro) => `<div class="f s6"><label>${esc(label)}</label><input data-eu="${percorso}" ${ro ? 'readonly style="background:var(--bg)"' : ''} inputmode="decimal" value="${esc(prendi(ins, percorso) || '')}" placeholder="0,00"></div>`;
 
     box.innerHTML = `<div class="card"><h2>5. Insediamento delle cariche</h2>${dl}
-      <p class="muted mt-0">Si compila dopo il Nulla Osta, a insediamento avvenuto. I modelli sono quelli GOI 2024 con l’anno massonico aggiornato; firme e date di firma restano in bianco.</p>
+      <p class="muted mt-0">Si compila dopo il Nulla Osta, a insediamento avvenuto. I modelli sono quelli GOI 2024 con l’anno massonico aggiornato (il conto gestione usa il modello 2026); firme e date di firma restano in bianco.</p>
       <details open><summary class="lnk">Data e nomine</summary><div class="form-grid mt-10">
         ${campo('dataInsediamento', 'Data dell’insediamento', { cls: 's4', data: true })}${campo('dataTornata', 'Tornata della nomina (se diversa)', { cls: 's4', data: true })}
         ${campo('segretarioNuovo', 'Segretario nominato dal Venerabile', { cls: 's4', list: true, ph: 'Cognome e nome' })}</div>
@@ -130,12 +97,8 @@
         <textarea data-ins="relazione" rows="9" class="w-100" placeholder="Testo della relazione (compresi eventuali atti di beneficenza)">${esc(ins.relazione || '')}</textarea>
         <div class="hint">Nel modulo c’è spazio per circa una pagina di testo.</div></div></details>
       <details class="mt-12"><summary class="lnk">Conto gestione ${Y}</summary><div class="mt-10">
-        <div class="actions mb-8"><button class="btn ghost small" type="button" id="i-con-b">Calcola dal Conto di Loggia</button></div>
-        <div class="grid cols-2"><div><h3 class="m-b6">Entrate</h3><div class="form-grid">${VOCI_ENT.map(([k, t]) => euro('conto.' + k, t)).join('')}${euro('conto.totEntrate', 'Totale entrate', true)}</div>
-          <h3 style="margin:14px 0 6px">Tronco della Vedova</h3><div class="form-grid">${euro('conto.troncoEntrate', 'Entrate')}</div></div>
-        <div><h3 class="m-b6">Uscite</h3><div class="form-grid">${VOCI_USC.map(([k, t]) => euro('conto.' + k, t)).join('')}${euro('conto.totUscite', 'Totale uscite', true)}${euro('conto.accLoggia', 'Accantonamenti')}</div>
-          <h3 style="margin:14px 0 6px">Tronco della Vedova</h3><div class="form-grid">${euro('conto.beneficenza', 'Beneficenza')}${euro('conto.accTronco', 'Accantonamenti')}${euro('conto.pareggio', 'Totale a pareggio', true)}</div></div></div>
-        <div id="i-con-msg" class="hint mt-8"></div></div></details>
+        <div id="i-con-sum" class="hint">Carico i valori…</div>
+        <div class="hint mt-8">Il conto gestione si compila in <a href="#/contogestione" class="lnk">Tesoreria › Conto gestione</a> (modello GOI 2026): qui si usano i valori salvati dal Tesoriere.</div></div></details>
       <details class="mt-12"><summary class="lnk">Aggiornamenti ${el.anno}</summary><div class="form-grid mt-10">
         ${campo('aggiornamenti.cf', 'Codice fiscale della Loggia', { cls: 's6' })}${campo('aggiornamenti.giorni', 'Giorni di tornata', { cls: 's6', ph: 'es. 1° e 3° mercoledì del mese' })}
         ${campo('aggiornamenti.indirizzo1', 'Indirizzo completo del luogo di riunione (riga 1)', { cls: 's12' })}${campo('aggiornamenti.indirizzo2', 'Indirizzo completo del luogo di riunione (riga 2)', { cls: 's12' })}
@@ -153,27 +116,15 @@
     mascheraDate(box);
 
     /* collegamento dei campi */
-    const aggiornaConto = () => {
-      const c = ins.conto, n = (k) => { const x = leggi(c[k]); return Number.isNaN(x) ? 0 : x; };
-      const totE = n('capitazioni') + n('quoteIniz') + n('oblazioni') + n('residuoPrec');
-      const totU = n('capGoi') + n('quoteNo') + n('capCollegio') + n('speseLocali') + n('speseGestione');
-      const pareggio = totE + n('troncoEntrate');
-      c.totEntrate = eur2(totE); c.totUscite = eur2(totU); c.pareggio = eur2(pareggio);
-      ['totEntrate', 'totUscite', 'pareggio'].forEach((k) => { const i = $(`[data-eu="conto.${k}"]`, box); if (i) i.value = c[k]; });
-      const diff = Math.round((totU + n('accLoggia') + n('beneficenza') + n('accTronco') - pareggio) * 100) / 100;
-      $('#i-con-msg', box).innerHTML = Math.abs(diff) < 0.005 ? '<span class="t-ok">Il conto pareggia.</span>' : `<span class="t-bad">Il conto non pareggia: uscite + accantonamenti + beneficenza differiscono di ${L.eur(diff)} dal totale a pareggio. Correggi gli accantonamenti.</span>`;
-    };
     box.addEventListener('input', (e) => {
       const t = e.target;
       if (t.dataset.ins) imposta(ins, t.dataset.ins, t.value);
-      if (t.dataset.eu) { imposta(ins, t.dataset.eu, t.value); aggiornaConto(); }
     });
     box.addEventListener('change', (e) => {
       const t = e.target;
       if (t.dataset.ins && t.hasAttribute('data-date')) { const i = itToIso(t.value); if (i === 'ERR') { toast('Data non valida: usa gg/mm/aaaa.', 'bad'); return; } imposta(ins, t.dataset.ins, i); }
       if (t.dataset.ins === 'trapasso.tipo') imposta(ins, 'trapasso.tipo', t.value);
     });
-    aggiornaConto();
 
     $('#i-rel-b', box).onclick = async (ev) => {
       const b = ev.currentTarget; b.disabled = true;
@@ -181,19 +132,15 @@
       catch (e) { toast(messaggioErrore(e), 'bad'); }
       b.disabled = false;
     };
-    $('#i-con-b', box).onclick = async (ev) => {
-      const b = ev.currentTarget; b.disabled = true;
+    // riepilogo del conto gestione salvato in Tesoreria
+    (async () => {
+      const el_ = $('#i-con-sum', box);
       try {
-        const r = await calcolaConto(Y), c = ins.conto;
-        ['capitazioni', 'quoteIniz', 'oblazioni', 'residuoPrec', 'capGoi', 'quoteNo', 'capCollegio', 'speseLocali', 'speseGestione', 'troncoEntrate', 'beneficenza'].forEach((k) => { c[k] = eur2(r[k]); });
-        const totE = r.capitazioni + r.quoteIniz + r.oblazioni + r.residuoPrec, totU = r.capGoi + r.quoteNo + r.capCollegio + r.speseLocali + r.speseGestione;
-        c.accLoggia = eur2(Math.max(0, totE - totU)); c.accTronco = eur2(Math.max(0, r.troncoEntrate - r.beneficenza));
-        $$('[data-eu]', box).forEach((i) => { const v = prendi(ins, i.dataset.eu); if (v !== undefined) i.value = v; });
-        aggiornaConto();
-        toast(r.residuoNoto ? 'Conto calcolato dai dati: controllalo' : 'Conto calcolato: manca il saldo al 31 dicembre precedente, inserisci tu il residuo', 'ok');
-      } catch (e) { toast(messaggioErrore(e), 'bad'); }
-      b.disabled = false;
-    };
+        const c = await L.contoGestione.perAnno(Y), f = L.contoGestione.fmt, t = L.contoGestione.totali(c);
+        el_.innerHTML = `Totale entrate <b>€ ${f(t.totEntrate)}</b> · totale uscite <b>€ ${f(t.totUscite)}</b> · accantonamenti <b>€ ${f(c.accLoggia)}</b> · Tronco della Vedova <b>€ ${f(c.troncoEntrate)}</b> · totale a pareggio <b>€ ${f(t.pareggio)}</b>`
+          + (Math.abs(t.diff) >= 0.005 ? ' <span class="t-bad">(il conto non pareggia: controllalo in Tesoreria)</span>' : '');
+      } catch (e) { el_.textContent = 'Non riesco a leggere il conto gestione: ' + messaggioErrore(e); }
+    })();
 
     /* PDF */
     async function generaPdf(quale) {
@@ -209,12 +156,14 @@
         dataInsediamento: dataLunga(ins.dataInsediamento, MESI), dataTornata: dataLunga(ins.dataTornata || ins.dataInsediamento, MESI),
         segretario: nuovoSeg ? X.schedaAutocert(anag[nuovoSeg.id]) : {}, ufficiali,
         trapasso: { tipo: ins.trapasso.tipo, anno: aa, giorno: String(Number(gg)), mese: MESI[Number(mm) - 1], dataNullaOsta: dataLunga(ins.trapasso.dataNullaOsta, MESI), circolare: ins.trapasso.circolare || '' },
-        relazione: ins.relazione || '', conto: ins.conto, aggiornamenti: ins.aggiornamenti,
+        relazione: ins.relazione || '', conto: {}, aggiornamenti: ins.aggiornamenti,
       };
       if (nuovoSeg) dati.segretario.nome = X.nomeCompleto(nuovoSeg);
       const r = await fetch('templates/INSEDIAMENTO.pdf');
       if (!r.ok) throw new Error('Modello templates/INSEDIAMENTO.pdf non trovato.');
-      const full = await window.LemmiInsediamentoPdf.compila(new Uint8Array(await r.arrayBuffer()), dati);
+      let full = await window.LemmiInsediamentoPdf.compila(new Uint8Array(await r.arrayBuffer()), dati);
+      // pagina 6: conto gestione col modello GOI 2026 e i valori di Tesoreria › Conto gestione
+      full = await L.contoGestione.sostituisciPagina(full, 5, Y, await L.contoGestione.perAnno(Y));
       const parti = { anagrafe: [[0, 1], 'Insediamento_Anagrafe_' + el.anno], gran: [[2, 3, 4, 5], 'Insediamento_Gran_Segreteria_' + el.anno], spedizioni: [[6], 'Aggiornamenti_' + el.anno] };
       if (quale === 'tutto') scarica(full, 'Insediamento_completo_' + el.anno + '.pdf');
       else scarica(await window.LemmiInsediamentoPdf.estrai(full, parti[quale][0]), parti[quale][1] + '.pdf');
