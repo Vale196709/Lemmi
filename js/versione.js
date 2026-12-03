@@ -1,9 +1,10 @@
 /* Lemmi - versione dell'app. DA AGGIORNARE a ogni aggiornamento: numero, data e una riga in "storia".
  * Compare in fondo al menu laterale (per tutti) e in Info di sistema > Stato del sistema (amministratore). */
 window.LEMMI_VERSIONE = {
-  numero: '0.82.0',
+  numero: '0.82.1',
   data: '2026-12-03',               // data dell'ultimo aggiornamento (aaaa-mm-gg)
   storia: [
+    { n: '0.82.1', data: '2026-12-03', t: 'Conto gestione: i costi della banca (commissioni dei bonifici, canoni e tenuta conto, imposta di bollo, servizi e banking) vanno d’ufficio nelle spese di gestione e non compaiono più nell’elenco da spuntare; i Fratelli per cui si contano le quote di iniziazione/passaggio e per N.O. si possono scegliere a mano (salvati nel database)' },
     { n: '0.82.0', data: '2026-12-03', t: 'Conto gestione: nuove regole (quote iniziazioni e N.O. = 260 € per iniziato o passaggio di grado, oblazioni a zero, capitazioni GOI e Collegio dai bonifici, spese locali dai bonifici al Consiglio, spese gestione da un elenco da spuntare); correzioni e scelte salvate nel database (script SQL 61); l’insediamento usa il modello 2026 e i valori della Tesoreria' },
     { n: '0.81.0', data: '2026-12-03', t: 'Tesoreria › Conto gestione: il conto riassuntivo delle entrate e delle uscite (modulo GOI della circolare sulle elezioni 2026) si valorizza da solo dal Conto di Loggia e dai versamenti, con controllo del pareggio, correzioni a mano e PDF del modulo GOI compilato' },
     { n: '0.80.0', data: '2026-12-03', t: 'Capitazione automatica: all’apertura della Tesoreria le scadenze dell’anno si creano da sole (importo per età), in una o due rate secondo la scelta di ogni Fratello (nella sua scheda economica); nuovi Fratelli e cambi di data di nascita, stato o rate aggiornati in automatico; il pulsante «Genera capitazione» lascia il posto a «Ricalcola capitazione…» in fondo a Scadenze (script SQL 60)' },
