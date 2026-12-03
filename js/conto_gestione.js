@@ -55,6 +55,7 @@
     if (/^(commission|comm\.|costo|costi|spese|canone|imposta|bollo|competenze|addebito (canone|commission|spese)|internet banking|home banking)/.test(d)) return true;
     return /(commission|spese|costo)[a-z]* (su |per |del |di )?(bonific|postagir|giroconto|operazion)/.test(d) || BANCA.test(d) && !/bonifico (a|a favore|disposto|ordinato)|\bben(eficiario)?:/.test(d);
   };
+  const FESTE = /agap|\bfest[ae]\b|festa della luce|solstizi|\bcena\b|pranzo|ristorant|banchett|catering|rinfresc|buffet|gala\b/;
   const nomeF = (f) => (f ? f.cognome + ' ' + f.nome : 'un Fratello');
 
   /* ---------- dati dell'anno e classificazione ---------- */
@@ -78,12 +79,15 @@
     //    è sempre una spesa di gestione, non la voce del bonifico a cui si riferisce
     gruppi.banca = prendi(costoBanca);
     gruppi.beneficenza = prendi((x) => /benefic/.test(norm(x.categoria)));
-    gruppi.capGoi = prendi((x) => (goi(x) && /capitazion/.test(testo(x))) || /versamento capitazioni al goi/.test(norm(x.categoria)));
-    // 2) Consiglio dei Maestri Venerabili prima del Collegio (spese locali)
-    gruppi.speseLocali = prendi((x) => /consiglio|\bcons\.? (dei |d\.? ?)?(mm|maestri)/.test(testo(x)));
-    gruppi.capCollegio = prendi((x) => /collegio/.test(testo(x)));
+    // agapi, feste e altri eventi non sono capitazioni anche se pagati al GOI, al Collegio o al Consiglio:
+    // restano fuori dalle voci di capitazione e vanno nelle spese di gestione
+    const festa = (x) => !!x.evento_id || FESTE.test(testo(x));
+    // prima Consiglio e Collegio, poi il GOI: i loro bonifici possono citare anche il Grande Oriente
+    gruppi.speseLocali = prendi((x) => !festa(x) && /consiglio|\bcons\.? (dei |d\.? ?)?(mm|maestri)/.test(testo(x)));
+    gruppi.capCollegio = prendi((x) => !festa(x) && /collegio/.test(testo(x)));
+    gruppi.capGoi = prendi((x) => !festa(x) && ((goi(x) && /capitazion/.test(testo(x))) || /versamento capitazioni al goi/.test(norm(x.categoria))));
     // tutte le altre uscite: da spuntare per «Spese gestione» (di base sì, tranne i bonifici al GOI, già conteggiati nelle quote per N.O.)
-    const altre = uscite.filter((x) => !usati.has(x.id)).map((x) => Object.assign({}, x, { base: !goi(x), goi: goi(x) }))
+    const altre = uscite.filter((x) => !usati.has(x.id)).map((x) => Object.assign({}, x, { base: festa(x) || !goi(x), goi: goi(x) && !festa(x), festa: festa(x) }))
       .sort((a, b) => Number(a.importo) - Number(b.importo) || String(a.data_operazione).localeCompare(String(b.data_operazione)));   // dalla spesa più alta
     const anno = (d, a) => (d ? String(d).slice(0, 4) === String(Y) : Number(a) === Y);
     const iniziati = (fra || []).filter((f) => anno(f.data_iniziazione, f.anno_iniziazione));
@@ -228,7 +232,7 @@
       <div class="card mt-14"><h2>Spese gestione: quali uscite includere <small id="cg-nsp"></small></h2>
         <p class="muted mt-0">Sono le uscite dell’anno che non rientrano nelle altre voci. Spunta quelle da contare come spese di gestione. I costi della banca (commissioni dei bonifici, canoni e tenuta conto, imposta di bollo, servizi e banking) sono già inclusi d’ufficio e non compaiono qui. I bonifici al GOI non legati alla capitazione sono tolti di base, perché sono già conteggiati nelle quote per N.O.</p>
         ${dati.altre.length ? `<div class="table-wrap"><table><thead><tr><th></th><th>Data</th><th>Descrizione</th><th>Categoria</th><th class="num">Importo</th></tr></thead><tbody>
-          ${dati.altre.map((x) => `<tr><td><input type="checkbox" data-sp="${esc(x.id)}" ${(x.id in S.spese ? S.spese[x.id] : x.base) ? 'checked' : ''} ${puoScrivere ? '' : 'disabled'} aria-label="Includi"></td><td>${fmtData(x.data_operazione)}</td><td>${esc(x.descrizione || '')}${x.goi ? ' <span class="badge info">GOI</span>' : ''}</td><td class="cg-cat">${esc(x.categoria || '—')}</td><td class="num">${fmt(-Number(x.importo))}</td></tr>`).join('')}
+          ${dati.altre.map((x) => `<tr><td><input type="checkbox" data-sp="${esc(x.id)}" ${(x.id in S.spese ? S.spese[x.id] : x.base) ? 'checked' : ''} ${puoScrivere ? '' : 'disabled'} aria-label="Includi"></td><td>${fmtData(x.data_operazione)}</td><td>${esc(x.descrizione || '')}${x.goi ? ' <span class="badge info">GOI</span>' : ''}${x.festa ? ' <span class="badge gold">evento</span>' : ''}</td><td class="cg-cat">${esc(x.categoria || '—')}</td><td class="num">${fmt(-Number(x.importo))}</td></tr>`).join('')}
           </tbody></table></div>${puoScrivere ? '<div class="actions mt-10"><button class="btn ghost small" type="button" data-tutte="1">Spunta tutte</button><button class="btn ghost small" type="button" data-tutte="0">Togli tutte</button></div>' : ''}` : '<div class="empty">Nessun’altra uscita nell’anno.</div>'}</div>
       <div class="card mt-14"><h2>Tronco della Vedova ${Y}</h2>
         <div class="grid cols-2"><div><h3 class="cg-h">Entrate</h3>${riga('troncoEntrate')}</div>
