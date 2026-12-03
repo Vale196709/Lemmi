@@ -1,9 +1,10 @@
 /* Lemmi - versione dell'app. DA AGGIORNARE a ogni aggiornamento: numero, data e una riga in "storia".
  * Compare in fondo al menu laterale (per tutti) e in Info di sistema > Stato del sistema (amministratore). */
 window.LEMMI_VERSIONE = {
-  numero: '0.83.4',
+  numero: '0.84.0',
   data: '2026-12-03',               // data dell'ultimo aggiornamento (aaaa-mm-gg)
   storia: [
+    { n: '0.84.0', data: '2026-12-03', t: 'Partite di giro: nuova categoria «Partite di giro» (creata da sola, esclusa dai totali come i giroconti) per entrate e uscite che si annullano; nel Conto di Loggia segnate «partita di giro» e contate a parte; non toccano i giroconti tra i conti; nel conto gestione la quadratura indica quante sono e se si annullano' },
     { n: '0.83.4', data: '2026-12-03', t: 'Conto gestione: nell’elenco delle spese di gestione prima le uscite non spuntate, poi le spuntate (ciascun gruppo per importo decrescente)' },
     { n: '0.83.3', data: '2026-12-03', t: 'Conto gestione: il riaccredito va in Oblazioni; per i Fratelli delle quote (iniziazioni e N.O.) la quota di associazione in entrata e il bonifico al GOI in uscita vengono assegnati a quelle voci (riconosciuti dal Fratello collegato o dal cognome nella descrizione) e non compaiono più tra le voci da assegnare' },
     { n: '0.83.2', data: '2026-12-03', t: 'Conto gestione: la quadratura è subito sotto la gestione della Loggia e mostra solo le entrate non ancora assegnate (con «mostra anche quelle in Oblazioni»)' },

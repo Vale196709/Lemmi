@@ -61,14 +61,17 @@
   /* ---------- dati dell'anno e classificazione ---------- */
   async function raccogli(Y) {
     const sb = state.sb, dal = Y + '-01-01', al = Y + '-12-31';
-    const [mov, vers, sal, fra, pas] = await Promise.all([
-      ok(sb.from('v_conto_movimenti').select('*').gte('data_operazione', dal).lte('data_operazione', al).order('data_operazione')).then((r) => r && r.filter((x) => !x.giroconto)),
+    const [movTutti, vers, sal, fra, pas] = await Promise.all([
+      ok(sb.from('v_conto_movimenti').select('*').gte('data_operazione', dal).lte('data_operazione', al).order('data_operazione')),
       ok(sb.from('v_versamenti_elenco').select('voce,importo,data_versamento,movimento_id').gte('data_versamento', dal).lte('data_versamento', al)),
       ok(sb.from('conto_saldi').select('*').lte('data', (Y - 1) + '-12-31').order('data', { ascending: false })),
       ok(sb.from('fratelli').select('id,cognome,nome,data_iniziazione,anno_iniziazione')),
       ok(sb.from('passaggi_grado').select('fratello_id,grado,anno,data')),
     ]);
-    if (!mov) throw new Error('Non riesco a leggere il Conto di Loggia con i tuoi permessi.');
+    if (!movTutti) throw new Error('Non riesco a leggere il Conto di Loggia con i tuoi permessi.');
+    const mov = movTutti.filter((x) => !x.giroconto);
+    // giroconti tra i conti e partite di giro restano fuori; delle partite di giro si tiene il conto per la quadratura
+    const partite = movTutti.filter((x) => x.giroconto && /partit[ae] di giro/i.test(x.categoria || ''));
     const uscite = mov.filter((x) => Number(x.importo) < 0);
     const testo = (x) => norm((x.descrizione || '') + ' ' + (x.categoria || ''));
     const goi = (x) => /\bg\.?\s?o\.?\s?i\b|grande oriente/.test(testo(x));
@@ -117,7 +120,7 @@
     const ultimi = {}; (sal || []).forEach((x) => { const k = x.conto || 'BancoPosta'; if (!ultimi[k]) ultimi[k] = x; });
     const somma = (l) => r2(l.reduce((a, x) => a - Number(x.importo), 0));
     return {
-      Y, gruppi, altre, entrate, uscite, fratelli: (fra || []).slice().sort((a, b) => nomeF(a).localeCompare(nomeF(b))),
+      Y, gruppi, altre, entrate, uscite, partite, fratelli: (fra || []).slice().sort((a, b) => nomeF(a).localeCompare(nomeF(b))),
       quoteBase: iniziati.map((f) => f.id).concat(passaggi.map((p) => p.fratello_id)),
       persone: { iniziati: iniziati.map(nomeF), passaggi: passaggi.map((p) => nomeF(perId[p.fratello_id]) + ' (' + String(p.grado).toLowerCase() + ')') },
       base: {
@@ -269,6 +272,7 @@
           ${dati.entrate.filter((x) => !x.compresa).map((x) => `<tr data-riga-en="${esc(x.id)}"><td>${fmtData(x.data_operazione)}</td><td>${esc(x.descrizione || '')}${x.fratello ? ` <span class="badge info">${esc(x.fratello)}</span>` : ''}</td><td class="cg-cat">${esc(x.categoria || '—')}</td><td class="num">${fmt(x.importo)}</td>
             <td><select data-en="${esc(x.id)}" class="w-auto" ${puoScrivere ? '' : 'disabled'}><option value="fuori">Fuori</option><option value="oblazioni" ${sceltaEntrata(x, S.valori._entrate) === 'oblazioni' ? 'selected' : ''}>In Oblazioni${x.valore !== Number(x.importo) ? ' (' + fmt(x.valore) + ')' : ''}</option></select>${x.nota ? `<div class="hint">${esc(x.nota)}</div>` : ''}</td></tr>`).join('')}
           </tbody></table></div>${puoScrivere ? '<div class="actions mt-10"><button class="btn ghost small" type="button" data-entutte="1">Tutte in Oblazioni</button><button class="btn ghost small" type="button" data-entutte="0">Tutte fuori</button></div>' : ''}` : '<div class="empty">Tutte le entrate del conto sono già comprese nel riassuntivo.</div>'}
+        ${dati.partite.length ? `<div class="hint mt-10">Partite di giro escluse: ${dati.partite.length} movimenti (entrate € ${fmt(dati.partite.filter((x) => Number(x.importo) > 0).reduce((a, x) => a + Number(x.importo), 0))}, uscite € ${fmt(-dati.partite.filter((x) => Number(x.importo) < 0).reduce((a, x) => a + Number(x.importo), 0))}${Math.abs(dati.partite.reduce((a, x) => a + Number(x.importo), 0)) >= 0.005 ? ' — <b class="t-bad">attenzione: non si annullano, differenza € ' + fmt(dati.partite.reduce((a, x) => a + Number(x.importo), 0)) + '</b>' : ', si annullano'}).</div>` : ''}
         ${dati.entrate.some((x) => x.compresa) ? `<div class="hint mt-10">Già comprese (collegate a un versamento): ${dati.entrate.filter((x) => x.compresa).length} entrate per € ${fmt(dati.entrate.filter((x) => x.compresa).reduce((a, x) => a + Number(x.importo), 0))}.</div>` : ''}
       </div>
       <div class="card mt-14"><h2>Spese gestione: quali uscite includere <small id="cg-nsp"></small></h2>

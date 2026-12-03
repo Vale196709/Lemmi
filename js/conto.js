@@ -16,6 +16,9 @@
   const contoDi = (x) => (x && x.conto) || 'BancoPosta';
   const contiNoti = () => Array.from(new Set(CONTI_BASE.concat(cs.mov.map(contoDi))));
   const reale = (x) => !x.giroconto;
+  // partita di giro: entrata e uscita per lo stesso motivo che si annullano (es. quota versata due volte e restituita);
+  // categoria «Partite di giro», di tipo escluso dai totali come i giroconti, ma non è un trasferimento tra conti
+  const partita = (x) => !!x.giroconto && /partit[ae] di giro/i.test(x.categoria || '');
   const uuid = () => (window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 
   /* Saldi di ogni conto a inizio e fine anno: dal saldo di banca più vicino (estratti importati)
@@ -56,7 +59,7 @@
       // giroconti con una sola gamba importata (es. uscita da BNL, ma l'estratto BancoPosta di quel periodo non c'è):
       // con due conti la controparte è certa e si aggiunge, col segno opposto, al conto che non ce l'ha
       if (righe.length === 2) {
-        const nell = M.filter((x) => x.giroconto && x.data_operazione > inizio && x.data_operazione <= anno + '-12-31');
+        const nell = M.filter((x) => x.giroconto && !partita(x) && x.data_operazione > inizio && x.data_operazione <= anno + '-12-31');
         const giorni = (a, b) => Math.abs(new Date(a) - new Date(b)) / 864e5;
         nell.forEach((x) => {
           const imp = Number(x.importo);
@@ -255,6 +258,13 @@
     await carica(P);
     const { eur, canPay } = P;
     if (canPay()) {
+      // categoria «Partite di giro» (esclusa dai totali): si crea da sola la prima volta
+      try {
+        if (!cs.cat.some((k) => /partit[ae] di giro/i.test(k.nome))) {
+          const cr = chk(await state.sb.from('categorie_movimento').insert({ nome: 'Partite di giro', tipo: 'giroconto' }).select('*'));
+          cs.cat = cs.cat.concat(cr);
+        }
+      } catch (e) { /* senza permessi: si crea a mano da «Categorie» */ }
       try { const n = await applicaRegoleEsistenti(); if (n) toast(n === 1 ? '1 movimento categorizzato in automatico' : n + ' movimenti categorizzati in automatico', 'ok'); }
       catch (e) { /* senza permessi o rete: si categorizza a mano come prima */ }
     }
@@ -313,19 +323,19 @@
         && (!cs.filtri.cat || (cs.filtri.cat === '-' ? !x.categoria_id : x.categoria_id === cs.filtri.cat)));
       $('#c-conta').textContent = f.length + (f.length === 1 ? ' movimento' : ' movimenti');
       // totali calcolati sui movimenti mostrati (cambiano con i filtri)
-      const fv = f.filter(reale), nGiro = f.length - fv.length;
+      const fv = f.filter(reale), nGiro = f.length - fv.length, nPart = f.filter(partita).length;
       const tEnt = fv.filter((x) => Number(x.importo) > 0).reduce((q, x) => q + Number(x.importo), 0);
       const tUsc = fv.filter((x) => Number(x.importo) < 0).reduce((q, x) => q + Math.abs(Number(x.importo)), 0);
       $('#c-totali').innerHTML = f.length ? `<tr><td colspan="3"><b>Totale entrate</b></td><td class="num t-ok"><b>${eur(tEnt)}</b></td><td colspan="2"></td></tr>
         <tr><td colspan="3"><b>Totale uscite</b></td><td class="num t-bad"><b>${eur(tUsc)}</b></td><td colspan="2"></td></tr>
-        <tr><td colspan="3"><b>Saldo (${f.length} ${f.length === 1 ? 'movimento' : 'movimenti'})</b></td><td class="num" style="color:${tEnt - tUsc < 0 ? 'var(--bad)' : 'inherit'}"><b>${eur(tEnt - tUsc)}</b></td><td colspan="2"></td></tr>${nGiro ? `<tr><td colspan="6" class="hint">${nGiro === 1 ? '1 giroconto tra i conti della Loggia è escluso' : nGiro + ' giroconti tra i conti della Loggia sono esclusi'} dai totali.</td></tr>` : ''}` : '';
+        <tr><td colspan="3"><b>Saldo (${f.length} ${f.length === 1 ? 'movimento' : 'movimenti'})</b></td><td class="num" style="color:${tEnt - tUsc < 0 ? 'var(--bad)' : 'inherit'}"><b>${eur(tEnt - tUsc)}</b></td><td colspan="2"></td></tr>${nGiro ? `<tr><td colspan="6" class="hint">${[nGiro - nPart ? (nGiro - nPart === 1 ? '1 giroconto tra i conti della Loggia' : (nGiro - nPart) + ' giroconti tra i conti della Loggia') : '', nPart ? (nPart === 1 ? '1 partita di giro' : nPart + ' partite di giro') : ''].filter(Boolean).join(' e ')} ${nGiro === 1 ? 'è escluso' : 'sono esclusi'} dai totali.</td></tr>` : ''}` : '';
       const perCat = {};
       fv.forEach((x) => { const k = x.categoria || 'Senza categoria'; const o = perCat[k] || (perCat[k] = { e: 0, u: 0 }); if (Number(x.importo) > 0) o.e += Number(x.importo); else o.u += Math.abs(Number(x.importo)); });
       $('#c-percat-corpo').innerHTML = f.length ? `<div class="table-wrap"><table><thead><tr><th>Categoria</th><th class="num">Entrate</th><th class="num">Uscite</th><th class="num">Saldo</th></tr></thead><tbody>${Object.entries(perCat).sort((p, q) => (q[1].e + q[1].u) - (p[1].e + p[1].u)).map(([k, o]) => `<tr><td>${esc(k)}</td><td class="num">${eur(o.e)}</td><td class="num">${eur(o.u)}</td><td class="num"><b>${eur(o.e - o.u)}</b></td></tr>`).join('')}</tbody></table></div>` : '<div class="muted">Nessun movimento.</div>';
       $('#c-righe').innerHTML = f.length ? f.map((x) => {
         const entrata = Number(x.importo) > 0; const st = STATO[x.stato_riconciliazione] || ['—', 'gray'];
         return `<tr><td>${fmtData(x.data_operazione)}</td>
-          <td>${esc(x.descrizione)}${x.fratello ? ` <span class="badge info">${esc(x.fratello)}</span>` : ''}${x.evento_id && nomeEvento(x.evento_id) ? ` <span class="badge gold">${esc(nomeEvento(x.evento_id))}</span>` : ''}${x.bussante_id && nomeBussante(x.bussante_id) ? ` <span class="badge gray">Bussante: ${esc(nomeBussante(x.bussante_id))}</span>` : ''}${x.origine === 'manuale' ? ' <span class="badge gray">manuale</span>' : ''}${piuConti ? ` <span class="badge gray">${esc(contoDi(x))}</span>` : ''}${x.giroconto ? ' <span class="badge info">giroconto</span>' : ''}${x.note ? `<div class="hint">${esc(x.note)}</div>` : ''}</td>
+          <td>${esc(x.descrizione)}${x.fratello ? ` <span class="badge info">${esc(x.fratello)}</span>` : ''}${x.evento_id && nomeEvento(x.evento_id) ? ` <span class="badge gold">${esc(nomeEvento(x.evento_id))}</span>` : ''}${x.bussante_id && nomeBussante(x.bussante_id) ? ` <span class="badge gray">Bussante: ${esc(nomeBussante(x.bussante_id))}</span>` : ''}${x.origine === 'manuale' ? ' <span class="badge gray">manuale</span>' : ''}${piuConti ? ` <span class="badge gray">${esc(contoDi(x))}</span>` : ''}${partita(x) ? ' <span class="badge gold">partita di giro</span>' : x.giroconto ? ' <span class="badge info">giroconto</span>' : ''}${x.note ? `<div class="hint">${esc(x.note)}</div>` : ''}</td>
           <td>${x.categoria ? esc(x.categoria) : '<span class="muted">—</span>'}</td>
           <td class="num" style="color:${entrata ? 'var(--ok)' : 'var(--bad)'}"><b>${eur(x.importo)}</b></td>
           <td>${L.badgeStato(x.stato_riconciliazione, st[0])}</td>
@@ -924,14 +934,14 @@
     const corpo = `<div id="cg-lista"></div>
       <div class="form-grid" style="margin-top:16px;border-top:1px dashed var(--line);padding-top:14px">
         <div class="f s6"><label for="cg-nome">Nuova categoria</label><input id="cg-nome" placeholder="es. Spese di cancelleria"></div>
-        <div class="f s3"><label for="cg-tipo">Tipo</label><select id="cg-tipo"><option value="uscita">Uscita (costo)</option><option value="entrata">Entrata</option><option value="giroconto">Giroconto tra conti (escluso dai totali)</option></select></div>
+        <div class="f s3"><label for="cg-tipo">Tipo</label><select id="cg-tipo"><option value="uscita">Uscita (costo)</option><option value="entrata">Entrata</option><option value="giroconto">Esclusa dai totali (giroconto tra conti o partita di giro)</option></select></div>
         <div class="f s3"><label>&nbsp;</label><button class="btn gold" type="button" id="cg-add">Aggiungi</button></div></div>`;
     const m = P.modal('Categorie di entrate e costi', corpo, { senzaConferma: true });
     const lista = $('#cg-lista', m.ov);
     const err = $('[data-err]', m.ov);
     const disegna = () => {
       lista.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Categoria</th><th>Tipo</th><th></th></tr></thead><tbody>${cs.cat.map((k) => `<tr>
-        <td><b>${esc(k.nome)}</b>${k.attiva ? '' : ' <span class="badge gray">disattivata</span>'}</td><td><span class="badge ${k.tipo === 'entrata' ? 'ok' : k.tipo === 'giroconto' ? 'info' : 'warn'}">${k.tipo === 'entrata' ? 'Entrata' : k.tipo === 'giroconto' ? 'Giroconto' : 'Uscita'}</span></td>
+        <td><b>${esc(k.nome)}</b>${k.attiva ? '' : ' <span class="badge gray">disattivata</span>'}</td><td><span class="badge ${k.tipo === 'entrata' ? 'ok' : k.tipo === 'giroconto' ? 'info' : 'warn'}">${k.tipo === 'entrata' ? 'Entrata' : k.tipo === 'giroconto' ? (/partit[ae] di giro/i.test(k.nome) ? 'Partita di giro' : 'Giroconto') : 'Uscita'}</span></td>
         <td class="act"><button class="btn ghost small" type="button" data-ren="${esc(k.id)}">Rinomina</button> <button class="btn ghost small" type="button" data-tog="${esc(k.id)}">${k.attiva ? 'Disattiva' : 'Riattiva'}</button></td></tr>`).join('') || '<tr><td colspan="3"><div class="empty">Nessuna categoria.</div></td></tr>'}</tbody></table></div>`;
       $$('[data-ren]', lista).forEach((b) => b.addEventListener('click', async () => {
         const k = cs.cat.find((x) => x.id === b.dataset.ren);
