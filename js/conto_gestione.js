@@ -80,10 +80,11 @@
     gruppi.beneficenza = prendi((x) => /benefic/.test(norm(x.categoria)));
     gruppi.capGoi = prendi((x) => (goi(x) && /capitazion/.test(testo(x))) || /versamento capitazioni al goi/.test(norm(x.categoria)));
     // 2) Consiglio dei Maestri Venerabili prima del Collegio (spese locali)
-    gruppi.speseLocali = prendi((x) => /consiglio/.test(testo(x)));
+    gruppi.speseLocali = prendi((x) => /consiglio|\bcons\.? (dei |d\.? ?)?(mm|maestri)/.test(testo(x)));
     gruppi.capCollegio = prendi((x) => /collegio/.test(testo(x)));
     // tutte le altre uscite: da spuntare per «Spese gestione» (di base sì, tranne i bonifici al GOI, già conteggiati nelle quote per N.O.)
-    const altre = uscite.filter((x) => !usati.has(x.id)).map((x) => Object.assign({}, x, { base: !goi(x), goi: goi(x) }));
+    const altre = uscite.filter((x) => !usati.has(x.id)).map((x) => Object.assign({}, x, { base: !goi(x), goi: goi(x) }))
+      .sort((a, b) => Number(a.importo) - Number(b.importo) || String(a.data_operazione).localeCompare(String(b.data_operazione)));   // dalla spesa più alta
     const anno = (d, a) => (d ? String(d).slice(0, 4) === String(Y) : Number(a) === Y);
     const iniziati = (fra || []).filter((f) => anno(f.data_iniziazione, f.anno_iniziazione));
     const perId = Object.fromEntries((fra || []).map((f) => [f.id, f]));
