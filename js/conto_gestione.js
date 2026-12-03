@@ -248,6 +248,15 @@
       <div class="card"><h2>Gestione Loggia ${Y}</h2>
         <div class="grid cols-2"><div><h3 class="cg-h">Entrate</h3>${VOCI_ENT.map(([k]) => riga(k)).join('')}${tot('cg-totE', 'Totale entrate')}</div>
           <div><h3 class="cg-h">Uscite</h3>${VOCI_USC.map(([k]) => riga(k)).join('')}${tot('cg-totU', 'Totale uscite')}${riga('accLoggia')}</div></div></div>
+      <div class="card mt-14"><h2>Quadratura con il Conto di Loggia ${Y}</h2>
+        <p class="muted mt-0">Le entrate del riassuntivo non vengono dai movimenti del conto (capitazioni dai versamenti registrati, quote 260 € per Fratello, oblazioni a zero). Qui sotto il confronto con il saldo dei conti e le entrate del conto non ancora assegnate, da portare in «Oblazioni ed eventuali quote di Loggia» o lasciare fuori.</p>
+        <div id="cg-quad-sint"></div>
+        ${dati.entrate.filter((x) => !x.compresa).length ? `<div class="actions mt-14"><b>Entrate non assegnate</b><span class="muted" id="cg-nen"></span><a href="javascript:void(0)" class="lnk" id="cg-mostra">mostra anche quelle in Oblazioni</a></div><div class="table-wrap mt-10 cg-entrate"><table><thead><tr><th>Data</th><th>Descrizione</th><th>Categoria</th><th class="num">Importo</th><th>Nel riassuntivo</th></tr></thead><tbody>
+          ${dati.entrate.filter((x) => !x.compresa).map((x) => `<tr data-riga-en="${esc(x.id)}"><td>${fmtData(x.data_operazione)}</td><td>${esc(x.descrizione || '')}${x.fratello ? ` <span class="badge info">${esc(x.fratello)}</span>` : ''}</td><td class="cg-cat">${esc(x.categoria || '—')}</td><td class="num">${fmt(x.importo)}</td>
+            <td><select data-en="${esc(x.id)}" class="w-auto" ${puoScrivere ? '' : 'disabled'}><option value="fuori">Fuori</option><option value="oblazioni" ${sceltaEntrata(x, S.valori._entrate) === 'oblazioni' ? 'selected' : ''}>In Oblazioni${x.valore !== Number(x.importo) ? ' (' + fmt(x.valore) + ')' : ''}</option></select>${x.nota ? `<div class="hint">${esc(x.nota)}</div>` : ''}</td></tr>`).join('')}
+          </tbody></table></div>${puoScrivere ? '<div class="actions mt-10"><button class="btn ghost small" type="button" data-entutte="1">Tutte in Oblazioni</button><button class="btn ghost small" type="button" data-entutte="0">Tutte fuori</button></div>' : ''}` : '<div class="empty">Tutte le entrate del conto sono già comprese nel riassuntivo.</div>'}
+        ${dati.entrate.some((x) => x.compresa) ? `<div class="hint mt-10">Già comprese (collegate a un versamento): ${dati.entrate.filter((x) => x.compresa).length} entrate per € ${fmt(dati.entrate.filter((x) => x.compresa).reduce((a, x) => a + Number(x.importo), 0))}.</div>` : ''}
+      </div>
       <div class="card mt-14"><h2>Spese gestione: quali uscite includere <small id="cg-nsp"></small></h2>
         <p class="muted mt-0">Sono le uscite dell’anno che non rientrano nelle altre voci. Spunta quelle da contare come spese di gestione. I costi della banca (commissioni dei bonifici, canoni e tenuta conto, imposta di bollo, servizi e banking) sono già inclusi d’ufficio e non compaiono qui. I bonifici al GOI non legati alla capitazione sono tolti di base, perché sono già conteggiati nelle quote per N.O.</p>
         ${dati.altre.length ? `<div class="table-wrap"><table><thead><tr><th></th><th>Data</th><th>Descrizione</th><th>Categoria</th><th class="num">Importo</th></tr></thead><tbody>
@@ -256,15 +265,6 @@
       <div class="card mt-14"><h2>Tronco della Vedova ${Y}</h2>
         <div class="grid cols-2"><div><h3 class="cg-h">Entrate</h3>${riga('troncoEntrate')}</div>
           <div><h3 class="cg-h">Uscite</h3>${riga('beneficenza')}${riga('accTronco')}${tot('cg-par', 'Totale a pareggio')}</div></div></div>
-      <div class="card mt-14"><h2>Quadratura con il Conto di Loggia ${Y}</h2>
-        <p class="muted mt-0">Le entrate del riassuntivo non vengono dai movimenti del conto (capitazioni dai versamenti registrati, quote 260 € per Fratello, oblazioni a zero). Qui vedi le entrate del conto rimaste fuori e puoi portarle in «Oblazioni ed eventuali quote di Loggia»; sotto, il confronto con il saldo dei conti.</p>
-        <div id="cg-quad-sint"></div>
-        ${dati.entrate.filter((x) => !x.compresa).length ? `<div class="table-wrap mt-10"><table><thead><tr><th>Data</th><th>Descrizione</th><th>Categoria</th><th class="num">Importo</th><th>Nel riassuntivo</th></tr></thead><tbody>
-          ${dati.entrate.filter((x) => !x.compresa).map((x) => `<tr><td>${fmtData(x.data_operazione)}</td><td>${esc(x.descrizione || '')}${x.fratello ? ` <span class="badge info">${esc(x.fratello)}</span>` : ''}</td><td class="cg-cat">${esc(x.categoria || '—')}</td><td class="num">${fmt(x.importo)}</td>
-            <td><select data-en="${esc(x.id)}" class="w-auto" ${puoScrivere ? '' : 'disabled'}><option value="fuori">Fuori</option><option value="oblazioni" ${sceltaEntrata(x, S.valori._entrate) === 'oblazioni' ? 'selected' : ''}>In Oblazioni${x.valore !== Number(x.importo) ? ' (' + fmt(x.valore) + ')' : ''}</option></select>${x.nota ? `<div class="hint">${esc(x.nota)}</div>` : ''}</td></tr>`).join('')}
-          </tbody></table></div>${puoScrivere ? '<div class="actions mt-10"><button class="btn ghost small" type="button" data-entutte="1">Tutte in Oblazioni</button><button class="btn ghost small" type="button" data-entutte="0">Tutte fuori</button></div>' : ''}` : '<div class="empty">Tutte le entrate del conto sono già comprese nel riassuntivo.</div>'}
-        ${dati.entrate.some((x) => x.compresa) ? `<div class="hint mt-10">Già comprese (collegate a un versamento): ${dati.entrate.filter((x) => x.compresa).length} entrate per € ${fmt(dati.entrate.filter((x) => x.compresa).reduce((a, x) => a + Number(x.importo), 0))}.</div>` : ''}
-      </div>
       <div id="cg-msg" class="mt-14"></div>
       <div class="actions mt-14">${puoScrivere ? '<button class="btn ghost" type="button" id="cg-reset">Ripristina tutto ai valori calcolati</button>' : ''}<span class="muted" id="cg-stato"></span></div>`;
 
@@ -310,6 +310,10 @@
       const fuori = r2(dati.entrate.filter((x) => !x.compresa).reduce((a, x) => a + (sceltaEntrata(x, scelte) === 'oblazioni' ? Number(x.importo) - x.valore : Number(x.importo)), 0));
       const tolte = r2(-somma(dati.altre.filter((x) => !(x.id in S.spese ? S.spese[x.id] : x.base))));
       const diff = r2(saldoMov - acc), resto = r2(diff - fuori - tolte);
+      const tutte = $('.cg-entrate', v) && $('.cg-entrate', v).classList.contains('tutte');
+      let nNon = 0;
+      $$('[data-riga-en]', v).forEach((tr) => { const x = dati.entrate.find((e) => String(e.id) === tr.dataset.rigaEn); const ass = sceltaEntrata(x, scelte) === 'oblazioni'; tr.classList.toggle('cg-ass', ass); tr.hidden = ass && !tutte; if (!ass) nNon++; });
+      if ($('#cg-nen', v)) $('#cg-nen', v).textContent = nNon ? nNon + (nNon === 1 ? ' entrata' : ' entrate') : 'nessuna: tutte assegnate';
       box.innerHTML = `<div class="cg-quad">
         <div><span>Saldo dei conti ${Y === ac ? 'a oggi' : 'al 31/12/' + Y} dai movimenti</span><b>€ ${fmt(saldoMov)}</b><small>residuo iniziale € ${fmt(c.residuoPrec)} + entrate € ${fmt(entConto)} − uscite € ${fmt(uscConto)} (giroconti esclusi)</small></div>
         <div><span>Accantonamenti del riassuntivo</span><b>€ ${fmt(acc)}</b><small>Loggia € ${fmt(c.accLoggia)} + Tronco € ${fmt(c.accTronco)}</small></div>
@@ -319,6 +323,7 @@
           <li>Uscite del conto non spuntate nelle spese di gestione: <b>− € ${fmt(tolte)}</b></li>
           <li>Altre differenze: <b>€ ${fmt(resto)}</b> <span class="muted">(capitazioni e Tronco dai versamenti registrati invece che dai bonifici, quote 260 € per Fratello invece dei bonifici al GOI, valori inseriti a mano)</span></li></ul>`}`;
     }
+    if ($('#cg-mostra', v)) $('#cg-mostra', v).onclick = (e) => { const t = $('.cg-entrate', v).classList.toggle('tutte'); e.target.textContent = t ? 'mostra solo le non assegnate' : 'mostra anche quelle in Oblazioni'; quadratura(); };
     $$('[data-en]', v).forEach((sel) => sel.addEventListener('change', () => {
       const m = Object.assign({}, S.valori._entrate || {});
       const x = dati.entrate.find((e) => String(e.id) === sel.dataset.en);

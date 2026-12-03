@@ -1,9 +1,10 @@
 /* Lemmi - versione dell'app. DA AGGIORNARE a ogni aggiornamento: numero, data e una riga in "storia".
  * Compare in fondo al menu laterale (per tutti) e in Info di sistema > Stato del sistema (amministratore). */
 window.LEMMI_VERSIONE = {
-  numero: '0.83.1',
+  numero: '0.83.2',
   data: '2026-12-03',               // data dell'ultimo aggiornamento (aaaa-mm-gg)
   storia: [
+    { n: '0.83.2', data: '2026-12-03', t: 'Conto gestione: la quadratura è subito sotto la gestione della Loggia e mostra solo le entrate non ancora assegnate (con «mostra anche quelle in Oblazioni»)' },
     { n: '0.83.1', data: '2026-12-03', t: 'Conto gestione: in «Oblazioni» vanno da sole le quote di associazione (meno i 260 € già nelle quote iniziazioni e N.O.), gli interessi e le quote di agapi e feste. Menu: «Lavori e tavole» torna voce principale, prima di Biblioteca' },
     { n: '0.83.0', data: '2026-12-03', t: 'Conto gestione: riquadro «Quadratura con il Conto di Loggia» con le entrate del conto rimaste fuori dal riassuntivo (da portare una per una in «Oblazioni» o lasciare fuori, scelte salvate) e il confronto tra accantonamenti e saldo dei conti, con la differenza spiegata' },
     { n: '0.82.5', data: '2026-12-03', t: 'Conto gestione: i bonifici al Consiglio dei MM.VV. (anche se citano il GOI) vanno davvero in Spese locali; agapi, feste ed eventi pagati al GOI, al Collegio o al Consiglio escono dalle voci di capitazione e vanno nelle spese di gestione (segnati «evento»)' },

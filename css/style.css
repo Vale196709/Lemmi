@@ -993,3 +993,4 @@ details.menu-az .menu-pop button.pericolo { color: var(--bad); }
 .cg-quad > div.ok { background: var(--ok-bg); }
 .cg-quad > div.ko { background: var(--gold-soft); }
 .cg-spieg { margin: 10px 0 0 18px; padding: 0; line-height: 1.7; }
+.cg-entrate tr.cg-ass td { opacity: .6; }
