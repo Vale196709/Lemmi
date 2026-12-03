@@ -954,3 +954,14 @@ a.tn-link:hover b { text-decoration: underline; }
 #c-saldi tr.riga-ris td { border-top: 2px solid var(--line-strong); }
 #c-saldi tr.riga-ris.pos td:nth-child(3) { background: var(--ok-bg); }
 #c-saldi tr.riga-ris.neg td:nth-child(3) { background: var(--bad-bg); }
+
+/* Menu «⋯» delle azioni di riga (Conto di Loggia) */
+details.menu-az { display: inline-block; }
+details.menu-az > summary { list-style: none; min-width: 36px; font-size: 1.1rem; line-height: 1; letter-spacing: .05em; }
+details.menu-az > summary::-webkit-details-marker { display: none; }
+details.menu-az[open] > summary { background: var(--hover); }
+details.menu-az .menu-pop { position: fixed; z-index: 30; min-width: 180px; background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(15, 27, 61, .18); padding: 6px; display: flex; flex-direction: column; text-align: left; }
+details.menu-az .menu-pop button { font: inherit; font-size: .9rem; background: none; border: 0; border-radius: 8px; padding: 8px 12px; text-align: left; cursor: pointer; color: var(--ink); }
+details.menu-az .menu-pop button:hover, details.menu-az .menu-pop button:focus-visible { background: var(--hover); outline: none; }
+details.menu-az .menu-pop button.pericolo { color: var(--bad); }

@@ -100,6 +100,37 @@
   const catPerTipo = (tipo, conFratelli) => cs.cat.filter((c) => c.attiva && (c.tipo === tipo || c.tipo === 'giroconto') && (conFratelli || c.nome !== CAT_FRATELLI));
   const catPerNome = (nome) => cs.cat.find((c) => c.nome === nome && c.attiva);
 
+
+  /* Menu «⋯» delle azioni di riga: occupa poco spazio e non fa uscire la tabella dallo schermo */
+  function menuAzioni(voci) {
+    const v = voci.filter(Boolean);
+    if (!v.length) return '';
+    return `<details class="menu-az"><summary class="btn ghost small" title="Azioni" aria-label="Azioni">⋯</summary><div class="menu-pop" role="menu">${v.join('')}</div></details>`;
+  }
+  function attivaMenuAzioni(c) {
+    $$('details.menu-az', c).forEach((d) => {
+      d.addEventListener('toggle', () => {
+        if (!d.open) return;
+        $$('details.menu-az[open]').forEach((o) => { if (o !== d) o.open = false; });
+        const pop = $('.menu-pop', d), r = $('summary', d).getBoundingClientRect();
+        pop.style.top = '0px'; pop.style.left = '0px';
+        const w = pop.offsetWidth, h = pop.offsetHeight;
+        const sotto = r.bottom + 4 + h <= window.innerHeight;
+        pop.style.top = Math.max(8, sotto ? r.bottom + 4 : r.top - 4 - h) + 'px';
+        pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)) + 'px';
+      });
+      $$('.menu-pop button', d).forEach((b) => b.addEventListener('click', () => { d.open = false; }));
+    });
+  }
+  if (!window.__menuAzChiusura) {
+    window.__menuAzChiusura = true;
+    const chiudiTutti = (e) => $$('details.menu-az[open]').forEach((d) => { if (!e || !d.contains(e.target)) d.open = false; });
+    document.addEventListener('click', chiudiTutti);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') chiudiTutti(); });
+    window.addEventListener('scroll', () => chiudiTutti(), true);
+    window.addEventListener('resize', () => chiudiTutti());
+  }
+
   /* Categorie suggerite in fase di import: regole sul testo del movimento (modificabili a mano dopo l'import).
    * Le categorie che non esistono ancora vengono create al momento dell'importazione. */
   const REGOLE = [
@@ -298,9 +329,17 @@
           <td>${x.categoria ? esc(x.categoria) : '<span class="muted">—</span>'}</td>
           <td class="num" style="color:${entrata ? 'var(--ok)' : 'var(--bad)'}"><b>${eur(x.importo)}</b></td>
           <td>${L.badgeStato(x.stato_riconciliazione, st[0])}</td>
-          <td class="act">${canPay() ? `${entrata && x.stato_riconciliazione === 'da_riconciliare' ? `<button class="btn ghost small" data-lega="${esc(x.id)}">Collega versamento</button> ` : ''}${x.stato_riconciliazione !== 'ignorato' && (!entrata || x.stato_riconciliazione === 'da_riconciliare') ? `<button class="btn ghost small" data-cat="${esc(x.id)}">Categoria</button> ` : ''}${cs.tesoreria2 ? `<button class="btn ghost small" data-evt="${esc(x.id)}">Evento</button> ` : ''}${x.stato_riconciliazione === 'da_riconciliare' ? `<button class="btn ghost small" data-ign="${esc(x.id)}">Ignora</button>` : ''}${x.stato_riconciliazione === 'ignorato' ? `<button class="btn ghost small" data-rip="${esc(x.id)}">Ripristina</button>` : ''}${isAdmin() && x.origine === 'manuale' ? ` <button class="btn danger small" data-delm="${esc(x.id)}">Elimina</button>` : ''}` : ''}</td></tr>`;
+          <td class="act">${canPay() ? menuAzioni([
+            entrata && x.stato_riconciliazione === 'da_riconciliare' ? `<button type="button" data-lega="${esc(x.id)}">Collega versamento</button>` : '',
+            x.stato_riconciliazione !== 'ignorato' && (!entrata || x.stato_riconciliazione === 'da_riconciliare') ? `<button type="button" data-cat="${esc(x.id)}">Categoria</button>` : '',
+            cs.tesoreria2 ? `<button type="button" data-evt="${esc(x.id)}">Evento</button>` : '',
+            x.stato_riconciliazione === 'da_riconciliare' ? `<button type="button" data-ign="${esc(x.id)}">Ignora</button>` : '',
+            x.stato_riconciliazione === 'ignorato' ? `<button type="button" data-rip="${esc(x.id)}">Ripristina</button>` : '',
+            isAdmin() && x.origine === 'manuale' ? `<button type="button" class="pericolo" data-delm="${esc(x.id)}">Elimina</button>` : '',
+          ]) : ''}</td></tr>`;
       }).join('') : `<tr><td colspan="6"><div class="empty">${IC.inbox}<div>${cs.mov.length ? 'Nessun risultato.' : 'Nessun movimento nel ' + P.pag.anno + '.' + (canPay() ? ' Importa l’estratto conto della banca per iniziare.' : '')}</div></div></td></tr>`;
       const trova = (id) => cs.mov.find((x) => x.id === id);
+      attivaMenuAzioni(c);
       $$('[data-lega]', c).forEach((b) => b.addEventListener('click', () => apriCollega(trova(b.dataset.lega), P).catch((e) => toast(messaggioErrore(e), 'bad'))));
       $$('[data-cat]', c).forEach((b) => b.addEventListener('click', () => apriCategoria(trova(b.dataset.cat), P).catch((e) => toast(messaggioErrore(e), 'bad'))));
       $$('[data-evt]', c).forEach((b) => b.addEventListener('click', () => apriEvento(trova(b.dataset.evt), P)));
