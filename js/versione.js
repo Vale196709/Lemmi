@@ -1,9 +1,10 @@
 /* Lemmi - versione dell'app. DA AGGIORNARE a ogni aggiornamento: numero, data e una riga in "storia".
  * Compare in fondo al menu laterale (per tutti) e in Info di sistema > Stato del sistema (amministratore). */
 window.LEMMI_VERSIONE = {
-  numero: '0.85.0',
+  numero: '0.85.1',
   data: '2026-12-03',               // data dell'ultimo aggiornamento (aaaa-mm-gg)
   storia: [
+    { n: '0.85.1', data: '2026-12-03', t: 'Conto gestione: nella quadratura si apre l’elenco delle partite di giro escluse («vedi quali»)' },
     { n: '0.85.0', data: '2026-12-03', t: 'Conto di Loggia: «Dividi in due parti» nel menu «⋯» per assegnare un movimento a due categorie (es. 500 € = 260 partita di giro + 240 oblazione), con totale e saldi invariati e reimport senza doppioni; l’amministratore può riunire le parti. Conto gestione: le entrate con «oblazione» vanno in Oblazioni' },
     { n: '0.84.1', data: '2026-12-03', t: 'Conto di Loggia: nel menu «⋯» la voce «Categoria» c’è per ogni movimento (anche entrate già riconciliate), così si può assegnare «Partite di giro»; sul telefono il menu «⋯» non si chiude più da solo appena aperto' },
     { n: '0.84.0', data: '2026-12-03', t: 'Partite di giro: nuova categoria «Partite di giro» (creata da sola, esclusa dai totali come i giroconti) per entrate e uscite che si annullano; nel Conto di Loggia segnate «partita di giro» e contate a parte; non toccano i giroconti tra i conti; nel conto gestione la quadratura indica quante sono e se si annullano' },
