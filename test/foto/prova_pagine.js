@@ -192,7 +192,20 @@ const SCHERMI = [{ nome: 'computer', viewport: { width: 1366, height: 860 } }, {
             const maestri = fratelli.filter((f) => f.grado_attuale === 'maestro').length;
             if (n[0] !== String(maestri) || n[1] !== String(maestri) || n[2] !== maestri) esito.fuori.push('destinatari: «Solo Maestri» dà ' + n.join('/') + ' invece di ' + maestri);
             await pg.screenshot({ path: path.join(cartellaFoto, nome + '_email-destinatari.png') });
-            await pg.click('.modal [data-chiudi]');
+            // «Invia ai Fratelli scelti»: dopo la conferma parte la richiesta alla funzione con i Fratelli scelti
+            const richiesta = pg.waitForRequest((r) => r.url().includes('/functions/v1/invia-convocazione') && r.method() === 'POST', { timeout: 5000 }).catch(() => null);
+            await pg.click('#cv-app');
+            await pg.waitForSelector('.dlg [data-r="si"]', { timeout: 3000 }).catch(() => esito.fuori.push('invio dall’app: la conferma non compare'));
+            if (await pg.$('.dlg [data-r="si"]')) await pg.click('.dlg [data-r="si"]');
+            const req = await richiesta;
+            if (!req) esito.fuori.push('invio dall’app: dopo la conferma non parte nessuna richiesta');
+            else {
+              const corpo = JSON.parse(req.postData() || '{}');
+              if (corpo.azione !== 'invia' || !Array.isArray(corpo.fratelli) || corpo.fratelli.length !== maestri) esito.fuori.push('invio dall’app: richiesta non corretta ' + req.postData());
+            }
+            await pg.waitForTimeout(300);
+            if (await pg.$('.modal [data-chiudi]')) await pg.click('.modal [data-chiudi]');
+            if (await pg.$('.modal [data-chiudi]')) await pg.click('.modal [data-chiudi]');
           }
         }
         // Conto di Loggia: il pulsante «⋯» di una riga apre il menu delle azioni

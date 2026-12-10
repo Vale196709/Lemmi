@@ -1,9 +1,10 @@
 /* Lemmi - versione dell'app. DA AGGIORNARE a ogni aggiornamento: numero, data e una riga in "storia".
  * Compare in fondo al menu laterale (per tutti) e in Info di sistema > Stato del sistema (amministratore). */
 window.LEMMI_VERSIONE = {
-  numero: '0.87.1',
+  numero: '0.87.2',
   data: '2026-12-10',               // data dell'ultimo aggiornamento (aaaa-mm-gg)
   storia: [
+    { n: '0.87.2', data: '2026-12-10', t: 'Correzioni: «Invia ai Fratelli scelti» si bloccava dopo la conferma e non inviava nulla; il link Meet ricorrente ora si salva anche uscendo dal campo o con il «Salva» dei dati della Loggia, con controllo che sia stato davvero registrato' },
     { n: '0.87.1', data: '2026-12-10', t: 'Convocazioni inviate dall’app: testo impaginato con link cliccabili e sigillo della Loggia in fondo (tornate rituali e informali)' },
     { n: '0.87.0', data: '2026-12-10', t: 'Convocazioni per e-mail: elenco dei destinatari selezionabile (Tutti, Nessuno, Compagni e Maestri, Solo Maestri, ricerca); nelle tornate di grado preselezionati solo i Fratelli che possono partecipare; vale sia per l’invio dall’app sia per il programma di posta' },
     { n: '0.86.1', data: '2026-12-10', t: 'Convocazione delle tornate informali telematiche con il testo della Segreteria («d’ordine del Maestro Venerabile…», link Meet, TFA) e firma del Segretario in carica presa dalla Storia delle cariche' },

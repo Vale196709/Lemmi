@@ -253,8 +253,9 @@
       b.disabled = false;
     });
     $('#cv-app', ov).addEventListener('click', async (e) => {
+      const b = e.currentTarget;   // va letto subito: dopo l'attesa della conferma non è più disponibile
       if (!(await window.LemmiDialogo.chiedi('Inviare la convocazione a ' + scelti.size + ' Fratelli dalla casella della Loggia?\nL’invio non si può annullare.', { ok: 'Invia' }))) return;
-      const b = e.currentTarget; b.disabled = true; esitoApp('Invio in corso, attendi qualche secondo…');
+      b.disabled = true; esitoApp('Invio in corso, attendi qualche secondo…');
       const cb = $('#cv-app-stato', ov);
       try {
         const r = await chiama({ azione: 'invia', tornata_id: t.id, oggetto: ogg(), testo: txt(), convocata: !!(cb && cb.checked), fratelli: Array.from(scelti) });
@@ -347,17 +348,26 @@
         <li>Premi «Aggiungi videoconferenza di Google Meet», salva, riapri l’evento e copia il link meet.google.com/…</li>
       </ol></details></div>`);
     if (!admin) return;
-    $('#f-meet', v).addEventListener('submit', async (ev) => {
-      ev.preventDefault();
-      const link = ev.target.elements.link_meet.value.trim();
-      if (link && !/^https:\/\//i.test(link)) { toast('Il link deve iniziare con https://', 'bad'); return; }
+    // salvataggio: con «Salva il link», uscendo dal campo e anche con il «Salva» dei dati della Loggia
+    const campoLink = $('#l-meet', v);
+    async function salvaLink() {
+      let link = campoLink.value.trim();
+      if (link && !/^https?:\/\//i.test(link)) link = 'https://' + link;   // «meet.google.com/…» scritto senza https
+      if (link && !/^https:\/\/\S+\.\S+/i.test(link)) { toast('Il link non è valido: copialo per intero da Google Calendar', 'bad'); return; }
+      if ((link || null) === ((state.loggia && state.loggia.link_meet) || null)) return;
       try {
-        chk(await state.sb.from('loggia').update({ link_meet: link || null }).eq('id', true));
+        const r = chk(await state.sb.from('loggia').update({ link_meet: link || null }).eq('id', true).select('link_meet'));
+        if (!r || !r.length) throw new Error('Il link non è stato salvato: ricarica la pagina e riprova.');
         state.loggia = Object.assign(state.loggia || {}, { link_meet: link || null });
-        toast('Link Meet salvato', 'ok');
+        campoLink.value = link;
+        toast(link ? 'Link Meet salvato' : 'Link Meet tolto', 'ok');
       } catch (e) {
         toast(/link_meet/.test(String(e.message || e)) ? 'Esegui prima lo script SQL 58 in Supabase.' : messaggioErrore(e), 'bad');
       }
-    });
+    }
+    $('#f-meet', v).addEventListener('submit', (ev) => { ev.preventDefault(); salvaLink(); });
+    campoLink.addEventListener('change', salvaLink);
+    const fl = $('#f-l', v);
+    if (fl) fl.addEventListener('submit', () => salvaLink());
   });
 })();
