@@ -3785,23 +3785,28 @@ drop policy if exists conto_gestione_cancellazione on public.conto_gestione;
 create policy conto_gestione_cancellazione on public.conto_gestione as PERMISSIVE for DELETE to public
   using ((ruolo_corrente() = ANY (ARRAY['amministratore'::ruolo_app, 'tesoriere'::ruolo_app])));
 
--- Convocazioni per e-mail (aggiornamenti 58, 62 e 63): link Meet ricorrente e registro degli invii
+-- Convocazioni e comunicazioni per e-mail (aggiornamenti 58, 62, 63 e 64): link Meet ricorrente e registro degli invii
 alter table public.loggia add column if not exists link_meet text;
 create table if not exists public.invii_convocazione (
   id uuid not null default gen_random_uuid(),
-  tornata_id uuid not null references public.tornate(id) on delete cascade,
+  tornata_id uuid references public.tornate(id) on delete cascade,
+  tipo text not null default 'convocazione',
   canale text not null default 'email',
   destinatari integer,
   senza_email integer,
   non_recapitati integer,
   elenco jsonb,
   oggetto text,
+  testo text,
+  ricevuta boolean not null default false,
   inviato_da uuid default auth.uid(),
   inviato_da_nome text,
   inviato_il timestamp with time zone not null default now(),
   constraint invii_convocazione_pkey primary key (id),
-  constraint invii_convocazione_canale_check check (canale in ('email', 'email_app', 'whatsapp'))
+  constraint invii_convocazione_canale_check check (canale in ('email', 'email_app', 'whatsapp')),
+  constraint invii_convocazione_tipo_check check (tipo in ('convocazione', 'comunicazione'))
 );
+create index if not exists invii_convocazione_tipo_idx on public.invii_convocazione (tipo, inviato_il desc);
 create index if not exists invii_convocazione_tornata_idx on public.invii_convocazione (tornata_id);
 alter table public.invii_convocazione enable row level security;
 

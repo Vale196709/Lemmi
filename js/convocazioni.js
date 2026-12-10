@@ -116,6 +116,22 @@
     return { con, senza };
   }
 
+  // chiamata alla funzione Edge «invia-convocazione»
+  async function chiama(corpo) {
+    const { data: ses } = await state.sb.auth.getSession();
+    const headers = ses && ses.session ? { Authorization: 'Bearer ' + ses.session.access_token } : {};
+    const { data, error } = await state.sb.functions.invoke('invia-convocazione', { body: corpo, headers });
+    if (error) {
+      let msg = error.message || 'Errore';
+      const st = error.context && error.context.status;
+      try { const j = await error.context.json(); if (j && j.errore) msg = j.errore; } catch (_) { /* nessun dettaglio */ }
+      if (st === 404 || /failed to send|fetch/i.test(msg)) msg = 'La funzione «invia-convocazione» non risulta pubblicata su Supabase.';
+      throw new Error(msg);
+    }
+    if (data && data.errore && !data.ok) throw new Error(data.errore);
+    return data || {};
+  }
+
   async function registro(ids) {
     if (!ids.length) return [];
     try { return chk(await state.sb.from('invii_convocazione').select('*').in('tornata_id', ids).order('inviato_il', { ascending: false })); }
@@ -192,9 +208,10 @@
       <div class="card mt-8">
         <p class="m-b6"><b>Invio dall’app</b> con la casella della Loggia: parte ai Fratelli scelti in copia nascosta, con il sigillo della Loggia in fondo, e resta nel registro.</p>
         ${t.stato === 'programmata' ? '<label class="chk-riga"><input type="checkbox" id="cv-app-stato" checked> Porta la tornata allo stato «Convocata»</label>' : ''}
+        <label class="chk-riga"><input type="checkbox" id="cv-ricevuta" checked> Chiedi la ricevuta di lettura <span class="muted t-small">(le ricevute arrivano nella casella della Loggia)</span></label>
         <div class="actions mt-8" style="flex-wrap:wrap">
           <button class="btn ghost" type="button" id="cv-prova">Invia una prova a me</button>
-          <button class="btn gold" type="button" id="cv-app" ${scelti.size ? '' : 'disabled'}>Invia ai Fratelli scelti (<span id="cv-app-n">${scelti.size}</span>)</button>
+          <button class="btn gold" type="button" id="cv-app" ${scelti.size ? '' : 'disabled'}>Invia ai Fratelli scelti (${scelti.size})</button>
         </div>
         <div id="cv-app-esito" class="mt-8"></div>
       </div>
@@ -220,7 +237,8 @@
     const txt = () => $('#cv-txt', ov).value;
     const aggiornaScelti = () => {
       const n = scelti.size;
-      ['#cv-n', '#cv-dest-n', '#cv-app-n'].forEach((q) => { const el = $(q, ov); if (el) el.textContent = n; });
+      ['#cv-n', '#cv-dest-n'].forEach((q) => { const el = $(q, ov); if (el) el.textContent = n; });
+      const ba = $('#cv-app', ov); if (ba) ba.textContent = 'Invia ai Fratelli scelti (' + n + ')';
       ['#cv-app', '#cv-apri', '#cv-ind'].forEach((q) => { const el = $(q, ov); if (el) el.disabled = !n; });
       ov.querySelectorAll('[data-cv-id]').forEach((c) => { c.checked = scelti.has(c.dataset.cvId); });
     };
@@ -242,23 +260,9 @@
     $('#cv-ind', ov).addEventListener('click', () => copia(indirizzi().join(', '), indirizzi().length + ' indirizzi copiati: incollali nel campo Ccn'));
     // invio dall'app: funzione Edge «invia-convocazione» (casella della Loggia, SMTP Aruba)
     const esitoApp = (html, cls) => { $('#cv-app-esito', ov).innerHTML = `<div class="${cls || 'muted'}">${html}</div>`; };
-    async function chiama(corpo) {
-      const { data: ses } = await state.sb.auth.getSession();
-      const headers = ses && ses.session ? { Authorization: 'Bearer ' + ses.session.access_token } : {};
-      const { data, error } = await state.sb.functions.invoke('invia-convocazione', { body: corpo, headers });
-      if (error) {
-        let msg = error.message || 'Errore';
-        const st = error.context && error.context.status;
-        try { const j = await error.context.json(); if (j && j.errore) msg = j.errore; } catch (_) { /* nessun dettaglio */ }
-        if (st === 404 || /failed to send|fetch/i.test(msg)) msg = 'La funzione «invia-convocazione» non risulta pubblicata su Supabase.';
-        throw new Error(msg);
-      }
-      if (data && data.errore && !data.ok) throw new Error(data.errore);
-      return data || {};
-    }
     $('#cv-prova', ov).addEventListener('click', async (e) => {
       const b = e.currentTarget; b.disabled = true; esitoApp('Invio della prova in corso…');
-      try { const r = await chiama({ azione: 'prova', oggetto: ogg(), testo: txt() }); esitoApp('Prova inviata a ' + esc(r.a) + ': controlla la posta (anche nello spam).', 'notice ok-esito'); }
+      try { const r = await chiama({ azione: 'prova', oggetto: ogg(), testo: txt(), ricevuta: !!($('#cv-ricevuta', ov) || {}).checked }); esitoApp('Prova inviata a ' + esc(r.a) + ': controlla la posta (anche nello spam).', 'notice ok-esito'); }
       catch (err) { esitoApp(esc(err.message), 'notice'); }
       b.disabled = false;
     });
@@ -268,7 +272,7 @@
       b.disabled = true; esitoApp('Invio in corso, attendi qualche secondo…');
       const cb = $('#cv-app-stato', ov);
       try {
-        const r = await chiama({ azione: 'invia', tornata_id: t.id, oggetto: ogg(), testo: txt(), convocata: !!(cb && cb.checked), fratelli: Array.from(scelti) });
+        const r = await chiama({ azione: 'invia', tornata_id: t.id, oggetto: ogg(), testo: txt(), convocata: !!(cb && cb.checked), fratelli: Array.from(scelti), ricevuta: !!($('#cv-ricevuta', ov) || {}).checked });
         if (r.falliti && r.falliti.length) {
           esitoApp(`Inviata a ${r.inviati} Fratelli. <b>Non recapitata a ${r.falliti.length}</b>: ${esc(r.falliti.join(', '))}. ${esc(r.errore || '')}`, 'notice');
         } else {
@@ -333,6 +337,8 @@
       els.forEach((x) => segna(x, invii.filter((r) => r.tornata_id === x.dataset.mailStato)));
     },
     oggetto, testo, collegamento,
+    // per la pagina Comunicazioni
+    destinatari, voceInvio, chiama, firmaSegretario,
   };
 
   document.addEventListener('click', (e) => {

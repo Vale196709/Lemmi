@@ -61,7 +61,8 @@ TABELLE.segreteria_attivita = [
 ];
 TABELLE.segreteria_eventi = [{ id: 'ev1', attivita_id: 'd2', data: isoTra(-20), tipo: 'invio', mezzo: 'PEC', descrizione: 'Inviata con il verbale delle elezioni' }];
 TABELLE.elezioni = [{ id: 'e1', anno_massonico: 2027, data_elezione: isoTra(-60) }];
-TABELLE.invii_convocazione = [{ id: 'ic1', tornata_id: 't0', canale: 'email_app', destinatari: 3, senza_email: 0, non_recapitati: 1, oggetto: 'Convocazione', inviato_da_nome: 'Segretario', inviato_il: new Date().toISOString(),
+TABELLE.invii_convocazione = [{ id: 'ic2', tornata_id: null, tipo: 'comunicazione', canale: 'email_app', destinatari: 2, non_recapitati: 0, oggetto: 'Auguri di Buon Natale', testo: 'Carissimi Fratelli,\nauguri a tutti.\nFr∴ Mario Rossi\nSegretario', ricevuta: true, inviato_da_nome: 'Segretario', inviato_il: new Date().toISOString(),
+  elenco: fratelli.slice(0, 2).map((f) => ({ id: f.id, nome: f.cognome + ' ' + f.nome, email: f.email, esito: 'inviata' })) }, { id: 'ic1', tornata_id: 't0', canale: 'email_app', destinatari: 3, senza_email: 0, non_recapitati: 1, oggetto: 'Convocazione', inviato_da_nome: 'Segretario', inviato_il: new Date().toISOString(),
   elenco: fratelli.slice(0, 3).map((f, i) => ({ id: f.id, nome: f.cognome + ' ' + f.nome, email: f.email, esito: i === 2 ? 'non_recapitata' : 'inviata' })) }];
 const NV_ORA = Date.now();   // orario fisso per le «Novità» (non cambia tra una richiesta e l'altra)
 const RPC = {
@@ -134,11 +135,11 @@ const sessione = { access_token: 'a.b.c', token_type: 'bearer', expires_in: 3600
 
 /* ---------- pagine da provare ---------- */
 const TUTTE = ['', 'cerca', 'calendario', 'pagamenti', 'fratelli', 'fratelli/' + fratelli[0].id, 'bussanti', 'bussanti/nuovo', 'storia', 'verbali', 'lavori',
-  'elezioni', 'piedilista', 'libromatricola', 'procedure', 'archivio', 'template', 'biblioteca', 'relazione', 'completa', 'loggia', 'utenti', 'sistema', 'registro', 'tornata', 'tornata/t2', 'rinnovi', 'diario'];
+  'elezioni', 'piedilista', 'libromatricola', 'procedure', 'archivio', 'template', 'biblioteca', 'relazione', 'completa', 'loggia', 'utenti', 'sistema', 'registro', 'tornata', 'tornata/t2', 'rinnovi', 'diario', 'comunicazioni'];
 const PROVE = [
   { ruolo: 'amministratore', pagine: TUTTE },
   { ruolo: 'venerabile', pagine: ['tornata/t0', 'rinnovi', 'diario'] },
-  { ruolo: 'segretario', pagine: ['', 'fratelli', 'procedure', 'tornata/t0'] },
+  { ruolo: 'segretario', pagine: ['', 'fratelli', 'procedure', 'tornata/t0', 'comunicazioni'] },
   { ruolo: 'tesoriere', pagine: ['', 'pagamenti'] },
   { ruolo: 'fratello', pagine: ['', 'calendario', 'biblioteca', 'loggia'] },
 ];
@@ -188,16 +189,17 @@ const SCHERMI = [{ nome: 'computer', viewport: { width: 1366, height: 860 } }, {
             if (!/Convocazione/.test(cv.ogg) || !/siete convocati/.test(cv.txt)) esito.fuori.push('convocazione per e-mail: oggetto o testo non preparati');
             if (cv.n !== String(fratelli.length)) esito.fuori.push('convocazione per e-mail: destinatari ' + cv.n + ' invece di ' + fratelli.length);
             // registro con i nomi: «vedi i nomi» apre l'elenco con i non recapitati in evidenza
-            if (await pg.$('.cv-reg summary')) {
-              await pg.click('.cv-reg summary');
-              const nomi = await pg.evaluate(() => [document.querySelectorAll('.cv-reg-lista li').length, document.querySelectorAll('.cv-reg-lista li.ko').length]);
+            const reg = '.cv-reg:has(li.ko)';   // l'invio di prova con un non recapitato (i dati finti non filtrano per tornata)
+            if (await pg.$(reg + ' summary')) {
+              await pg.click(reg + ' summary');
+              const nomi = await pg.evaluate((q) => [document.querySelectorAll(q + ' .cv-reg-lista li').length, document.querySelectorAll(q + ' .cv-reg-lista li.ko').length], reg);
               if (nomi[0] !== 3 || nomi[1] !== 1) esito.fuori.push('registro degli invii: elenco dei nomi ' + nomi.join('/') + ' invece di 3/1');
             } else esito.fuori.push('registro degli invii: manca «vedi i nomi»');
             await pg.screenshot({ path: path.join(cartellaFoto, nome + '_email.png') });
             // destinatari selezionabili: «Solo Maestri» riduce l'elenco e aggiorna il pulsante
             await pg.evaluate(() => { document.querySelector('#cv-dest').open = true; });
             await pg.click('[data-cv-scegli="maestro"]');
-            const n = await pg.evaluate(() => [document.querySelector('#cv-n').textContent, document.querySelector('#cv-app-n').textContent, document.querySelectorAll('[data-cv-id]:checked').length]);
+            const n = await pg.evaluate(() => [document.querySelector('#cv-n').textContent, (document.querySelector('#cv-app').textContent.match(/\((\d+)\)/) || [])[1], document.querySelectorAll('[data-cv-id]:checked').length]);
             const maestri = fratelli.filter((f) => f.grado_attuale === 'maestro').length;
             if (n[0] !== String(maestri) || n[1] !== String(maestri) || n[2] !== maestri) esito.fuori.push('destinatari: «Solo Maestri» dà ' + n.join('/') + ' invece di ' + maestri);
             await pg.screenshot({ path: path.join(cartellaFoto, nome + '_email-destinatari.png') });
@@ -223,6 +225,16 @@ const SCHERMI = [{ nome: 'computer', viewport: { width: 1366, height: 860 } }, {
           if (!(await pg.isVisible('details.menu-az[open] .menu-pop'))) esito.fuori.push('Conto di Loggia: il menu «⋯» delle azioni non si apre');
           else await pg.screenshot({ path: path.join(cartellaFoto, nome + '_menu-azioni.png') });
           await pg.keyboard.press('Escape');
+        }
+        if (h === 'comunicazioni' && await pg.$('#cm-invia')) {
+          await pg.fill('#cm-ogg', 'Prova');
+          const rq = pg.waitForRequest((r) => r.url().includes('/functions/v1/invia-convocazione') && r.method() === 'POST', { timeout: 5000 }).catch(() => null);
+          await pg.click('#cm-invia');
+          await pg.waitForSelector('.dlg [data-r="si"]', { timeout: 3000 }).catch(() => esito.fuori.push('comunicazioni: la conferma non compare'));
+          if (await pg.$('.dlg [data-r="si"]')) await pg.click('.dlg [data-r="si"]');
+          const r = await rq;
+          const corpo = r ? JSON.parse(r.postData() || '{}') : null;
+          if (!corpo || corpo.comunicazione !== true || corpo.fratelli.length !== fratelli.length || corpo.ricevuta !== true) esito.fuori.push('comunicazioni: richiesta di invio non corretta ' + (r ? r.postData() : 'assente'));
         }
         if (prova.ruolo === 'fratello' && h === '' && await pg.$('#tv-carica')) {
           await pg.click('#tv-carica'); await pg.waitForTimeout(300);

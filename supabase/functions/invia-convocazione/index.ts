@@ -11,7 +11,8 @@
 //   SIGILLO_URL    (facoltativo) immagine in fondo all'e-mail; predefinita: icons/sigillo-loggia.png del repository
 // Azioni: "verifica" (prova l'accesso alla casella, non invia nulla), "prova" (invia solo a chi la usa),
 //         "invia" (ai Fratelli attivi scelti nell'app, o a tutti; in copia nascosta, a gruppi; registra l'invio
-//         con l'elenco dei Fratelli raggiunti: colonna "elenco", script 63).
+//         con l'elenco dei Fratelli raggiunti: colonna "elenco", script 63). Con "comunicazione": true si invia
+//         senza tornata (pagina Comunicazioni); con "ricevuta": true si chiede la ricevuta di lettura (script 64).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import nodemailer from 'npm:nodemailer@6.9.16';
 import { Buffer } from 'node:buffer';
@@ -98,15 +99,23 @@ Deno.serve(async (req) => {
     if (azione === 'prova') {
       const a = (u.user.email || '').trim();
       if (!emailValida(a)) return risposta({ errore: 'Il tuo utente non ha un’e-mail valida a cui mandare la prova.' }, 400);
-      try { await posta.sendMail({ from: mittente, to: a, ...(await messaggio('[PROVA] ' + oggetto, testo)) }); }
+      const prova: Record<string, unknown> = await messaggio('[PROVA] ' + oggetto, testo);
+      if (b.ricevuta === true) prova.headers = { 'Disposition-Notification-To': utente, 'Return-Receipt-To': utente };
+      try { await posta.sendMail({ from: mittente, to: a, ...prova }); }
       catch (e) { return risposta({ errore: errorePosta(e) }, 502); }
       return risposta({ ok: true, a });
     }
 
     if (azione !== 'invia') return risposta({ errore: 'Azione non riconosciuta.' }, 400);
-    const tornataId = String(b.tornata_id || '');
-    const { data: t } = await admin.from('tornate').select('id,stato').eq('id', tornataId).maybeSingle();
-    if (!t) return risposta({ errore: 'Tornata non trovata.' }, 404);
+    // convocazione di una tornata, oppure comunicazione libera (pagina Comunicazioni, script 64)
+    const comunicazione = b.comunicazione === true;
+    let t: { id: string; stato: string } | null = null;
+    if (!comunicazione) {
+      const { data } = await admin.from('tornate').select('id,stato').eq('id', String(b.tornata_id || '')).maybeSingle();
+      if (!data) return risposta({ errore: 'Tornata non trovata.' }, 404);
+      t = data;
+    }
+    const ricevuta = b.ricevuta === true;
 
     // 3. destinatari: Fratelli attivi, prima e-mail o (se manca o è sbagliata) la seconda; nessun doppione
     // se l'app manda l'elenco dei Fratelli scelti, si invia solo a loro (sempre e solo tra i Fratelli attivi)
@@ -127,7 +136,9 @@ Deno.serve(async (req) => {
     if (!dest.length) return risposta({ errore: scelti ? 'Nessuno dei Fratelli scelti ha un’e-mail valida.' : 'Nessun Fratello attivo con un’e-mail valida.' }, 400);
 
     // 4. invio a gruppi: la casella stessa come destinatario principale, i Fratelli in copia nascosta
-    const msg = await messaggio(oggetto, testo);
+    const msg: Record<string, unknown> = await messaggio(oggetto, testo);
+    // ricevuta di lettura classica: la chiede il programma di posta del Fratello, la risposta torna alla casella della Loggia
+    if (ricevuta) msg.headers = { 'Disposition-Notification-To': utente, 'Return-Receipt-To': utente };
     let inviati = 0; const falliti: string[] = []; let ultimoErrore = '';
     for (let i = 0; i < dest.length; i += GRUPPO) {
       const gruppo = dest.slice(i, i + GRUPPO);
@@ -141,9 +152,15 @@ Deno.serve(async (req) => {
     const nonRecapitati = new Set(falliti.map((x) => x.toLowerCase()));
     elenco.forEach((x) => { if (nonRecapitati.has(x.email.toLowerCase())) x.esito = 'non_recapitata'; });
     const meta = u.user.user_metadata || {};
-    await admin.from('invii_convocazione').insert({ tornata_id: t.id, canale: 'email_app', destinatari: inviati, senza_email: senza, non_recapitati: falliti.length,
-      elenco, oggetto, inviato_da: u.user.id, inviato_da_nome: String(meta.nome_visualizzato || u.user.email || '') });
-    if (b.convocata && t.stato === 'programmata') await admin.from('tornate').update({ stato: 'convocata' }).eq('id', t.id);
+    const riga = { tornata_id: t ? t.id : null, tipo: comunicazione ? 'comunicazione' : 'convocazione', canale: 'email_app', destinatari: inviati, senza_email: senza,
+      non_recapitati: falliti.length, elenco, oggetto, testo, ricevuta, inviato_da: u.user.id, inviato_da_nome: String(meta.nome_visualizzato || u.user.email || '') };
+    const { error: eReg } = await admin.from('invii_convocazione').insert(riga);
+    if (eReg && comunicazione) console.error('registro comunicazioni: ' + eReg.message);
+    if (eReg && !comunicazione) {   // script 64 non ancora eseguito: si registra almeno la convocazione
+      const { tipo: _t, testo: _x, ricevuta: _r, ...base } = riga;
+      await admin.from('invii_convocazione').insert(base);
+    }
+    if (t && b.convocata && t.stato === 'programmata') await admin.from('tornate').update({ stato: 'convocata' }).eq('id', t.id);
     return risposta({ ok: true, inviati, senza_email: senza, falliti, errore: falliti.length ? ultimoErrore : undefined });
   } catch (e) {
     return risposta({ errore: 'Errore imprevisto: ' + (e instanceof Error ? e.message : String(e)) }, 500);

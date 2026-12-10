@@ -728,6 +728,9 @@ tr.prossima-riga > td:first-child { box-shadow: inset 4px 0 0 var(--gold); }
 .cv-reg summary { cursor: pointer; }
 .cv-reg-lista { columns: 2 240px; margin: 0; padding-left: 22px; font-size: .92rem; }
 .cv-reg-lista li.ko { color: var(--bad); }
+.cm-storico { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.cm-storico > li { padding: 12px 16px; }
+.cm-testo { white-space: pre-line; overflow-wrap: anywhere; background: var(--bg, #f6f7fb); border-radius: 10px; padding: 10px 12px; font-size: .92rem; }
 .odg-breve { overflow-wrap: anywhere; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* Stato del sistema */

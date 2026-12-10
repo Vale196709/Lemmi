@@ -1,9 +1,10 @@
 /* Lemmi - versione dell'app. DA AGGIORNARE a ogni aggiornamento: numero, data e una riga in "storia".
  * Compare in fondo al menu laterale (per tutti) e in Info di sistema > Stato del sistema (amministratore). */
 window.LEMMI_VERSIONE = {
-  numero: '0.88.0',
+  numero: '0.89.0',
   data: '2026-12-10',               // data dell'ultimo aggiornamento (aaaa-mm-gg)
   storia: [
+    { n: '0.89.0', data: '2026-12-10', t: 'Nuova voce Segreteria › Comunicazioni: e-mail libere ai Fratelli scelti dalla casella della Loggia, con sigillo, prova a sé stessi e storico con testo e nomi. Ricevuta di lettura facoltativa anche per le convocazioni (le ricevute arrivano nella casella della Loggia). Script SQL 64' },
     { n: '0.88.0', data: '2026-12-10', t: 'Registro delle convocazioni con i nomi: per ogni invio (dall’app o dal programma di posta) si salva l’elenco dei Fratelli raggiunti, apribile con «vedi i nomi», con in evidenza gli indirizzi non recapitati. Script SQL 63' },
     { n: '0.87.3', data: '2026-12-10', t: 'Calendario più leggibile: azioni a icone allineate (WhatsApp, e-mail, modifica), «Collegati» al posto di «Apri collegamento», dettagli lunghi su tre righe con clic per leggerli tutti, testi lunghi senza spazi che non allargano più la tabella' },
     { n: '0.87.2', data: '2026-12-10', t: 'Correzioni: «Invia ai Fratelli scelti» si bloccava dopo la conferma e non inviava nulla; il link Meet ricorrente ora si salva anche uscendo dal campo o con il «Salva» dei dati della Loggia, con controllo che sia stato davvero registrato' },

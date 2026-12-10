@@ -38,13 +38,14 @@ Si eseguono in **Supabase › SQL Editor › Run**. Salvo dove indicato, si poss
 | `lemmi_aggiornamento_61.sql` | Conto gestione salvato nel database (`conto_gestione`: correzioni a mano, spese scelte, riepilogo usato dall'insediamento) |
 | `lemmi_aggiornamento_62.sql` | Invio delle convocazioni dall'app con la casella della Loggia (funzione `invia-convocazione`): canale `email_app` e colonna `non_recapitati` nel registro degli invii |
 | `lemmi_aggiornamento_63.sql` | Elenco dei Fratelli raggiunti da ogni convocazione (`invii_convocazione.elenco`) |
+| `lemmi_aggiornamento_64.sql` | Comunicazioni ai Fratelli senza tornata e ricevuta di lettura nel registro degli invii (`tipo`, `testo`, `ricevuta`) |
 | `pulizia_bussanti.sql` | Da usare solo dopo aver eliminato un bussante dall'app: toglie i dati rimasti |
 
 ## Attenzione alla numerazione
 
 - Il numero **43** è stato usato due volte: per le agapi (obiettivo coperti e ospiti, v0.44.0) e per gli utenti (v0.58.0). In questa cartella c'è solo quello degli utenti.
 - Gli script **44** e **45** delle agapi (pagamenti, collegamento con la Tesoreria) e le funzioni per disattivare ed eliminare gli utenti non sono più qui. I loro effetti sono nel database in uso; vanno verificati nello `schema_completo.sql` (vedi sotto).
-- Da ora in avanti ogni script nuovo prende il numero successivo all'ultimo (il prossimo è il **64**), e va aggiunto a questa tabella.
+- Da ora in avanti ogni script nuovo prende il numero successivo all'ultimo (il prossimo è il **65**), e va aggiunto a questa tabella.
 
 ## Come tenere allineato lo schema
 
