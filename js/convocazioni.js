@@ -39,28 +39,60 @@
   }
 
   function oggetto(t) {
+    if (t.tipo === 'informale') return (t.stato === 'annullata' ? 'ANNULLATA – ' : 'Convocazione – ') + 'Tornata Informale telematica – ' + dataLunga(t.data);
     const tipo = TIPI[t.tipo] || 'Tornata';
     const grado = t.tipo !== 'informale' && t.tipo !== 'agape' && t.grado ? ' ' + (GRADO[t.grado] || '') : '';
     return (t.stato === 'annullata' ? 'ANNULLATA – ' : 'Convocazione – ') + tipo + grado + ' – ' + dataLunga(t.data);
   }
 
-  function testo(t) {
+  const oraVirgola = (t) => (t ? String(t).slice(0, 5).replace(':', ',') : '');
+
+  // firma: «Fr∴ Nome Cognome / Segretario», dal Segretario più recente della Storia delle cariche
+  // (anno di inizio fino all'anno prossimo: il nuovo Segretario firma già dall'insediamento di fine anno)
+  async function firmaSegretario() {
+    try {
+      const anno = new Date().getFullYear();
+      const r = chk(await state.sb.from('cariche_storico').select('carica, anno_dal, fratelli(nome, cognome)').ilike('carica', 'segretario')
+        .not('anno_dal', 'is', null).lte('anno_dal', anno + 1).order('anno_dal', { ascending: false }).limit(1));
+      const f = r && r[0] && r[0].fratelli;
+      if (f && (f.nome || f.cognome)) return 'Fr∴ ' + [f.nome, f.cognome].filter(Boolean).join(' ') + '\nSegretario';
+    } catch (e) { /* firma generica */ }
+    return 'Il Segretario';
+  }
+
+  function testo(t, firma) {
+    firma = firma || 'Il Segretario';
     const tipo = TIPI[t.tipo] || 'Tornata';
     const grado = t.tipo !== 'informale' && t.tipo !== 'agape' && t.grado ? ' ' + (GRADO[t.grado] || '') : '';
     const link = collegamento(t);
+
+    // conferenza via web: modello della Segreteria
+    if (t.tipo === 'informale') {
+      const r = ['Carissimi Fratelli,'];
+      if (t.stato === 'annullata') {
+        r.push(`d’ordine del Maestro Venerabile Vi informo che la Tornata Informale telematica prevista per ${dataLunga(t.data)} è ANNULLATA.`);
+      } else {
+        r.push(`d’ordine del Maestro Venerabile Vi informo che ${dataLunga(t.data)}${oraVirgola(t.ora) ? ' alle ore ' + oraVirgola(t.ora) : ''} ci riuniremo in Tornata Informale telematica utilizzando il seguente link`, '', link || '[link da inserire]');
+        if (t.relatore) r.push('', 'Relatore: ' + t.relatore);
+        if (t.ordine_del_giorno) r.push('', 'Ordine del giorno:', t.ordine_del_giorno);
+      }
+      r.push('', '', 'In attesa di incontrarVi, Vi giunga forte il TFA mio e del nostro Maestro Venerabile.', firma);
+      return r.join('\n');
+    }
+
     const r = [intestazione(), '', 'Carissimi Fratelli,', ''];
     if (t.stato === 'annullata') r.push(`vi comunico che la ${tipo.toLowerCase()}${grado} prevista per ${dataLunga(t.data)} è ANNULLATA.`);
     else r.push(`siete convocati alla ${tipo.toLowerCase()}${grado} che si terrà ${dataLunga(t.data)}${hhmm(t.ora) ? ' alle ore ' + hhmm(t.ora) : ''}.`);
     if (t.stato !== 'annullata') {
       r.push('');
       if (link) r.push('Collegamento: ' + link);
-      if (t.luogo && t.tipo !== 'informale') r.push('Luogo: ' + t.luogo);
+      if (t.luogo) r.push('Luogo: ' + t.luogo);
       if (t.relatore) r.push('Relatore: ' + t.relatore);
       if (t.ordine_del_giorno) r.push('', 'Ordine del giorno:', t.ordine_del_giorno);
       if (t.con_agape && t.tipo !== 'agape') r.push('', 'Seguirà l’agape fraterna' + (t.quota_agape ? ' (' + eur(t.quota_agape) + ' a persona)' : '') + ': conferma la presenza' + (t.adesioni_entro ? ' entro il ' + fmtData(t.adesioni_entro) : '') + ' dall’app o rispondendo a questa e-mail.');
       else if (t.tipo === 'agape') r.push('', 'Conferma la presenza' + (t.adesioni_entro ? ' entro il ' + fmtData(t.adesioni_entro) : '') + ' dall’app o rispondendo a questa e-mail' + (t.quota_agape ? ' (quota ' + eur(t.quota_agape) + ' a persona)' : '') + '.');
     }
-    r.push('', 'Un triplice fraterno abbraccio.', '', 'Il Segretario');
+    r.push('', 'Un triplice fraterno abbraccio.', '', firma);
     return r.join('\n');
   }
 
@@ -105,7 +137,8 @@
     ov.addEventListener('click', (e) => { if (e.target === ov || e.target.closest('[data-chiudi]')) chiudi(); });
 
     let d, invii;
-    try { [d, invii] = await Promise.all([destinatari(), registro([t.id])]); }
+    let firma;
+    try { [d, invii, firma] = await Promise.all([destinatari(), registro([t.id]), firmaSegretario()]); }
     catch (e) { $('#cv-b', ov).innerHTML = `<div class="notice">${esc(messaggioErrore(e))}</div>`; return; }
     const indirizzi = d.con.map((x) => x.e);
     const mio = (state.user && state.user.email) || '';
@@ -119,7 +152,7 @@
         <div class="stat"><div class="n">${invii === null ? '—' : invii.length}</div><div class="l">Invii già registrati</div></div></div>
       <div class="form-grid">
         <div class="f s12"><label for="cv-ogg">Oggetto</label><input id="cv-ogg" value="${esc(oggetto(t))}"></div>
-        <div class="f s12"><label for="cv-txt">Testo (puoi modificarlo prima di inviare)</label><textarea id="cv-txt" rows="14">${esc(testo(t))}</textarea></div>
+        <div class="f s12"><label for="cv-txt">Testo (puoi modificarlo prima di inviare)</label><textarea id="cv-txt" rows="14">${esc(testo(t, firma))}</textarea></div>
       </div>
       <div class="card mt-8">
         <p class="m-b6"><b>Invio dall’app</b> con la casella della Loggia: parte a tutti i Fratelli in copia nascosta e resta nel registro.</p>
