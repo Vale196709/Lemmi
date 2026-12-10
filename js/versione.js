@@ -1,9 +1,10 @@
 /* Lemmi - versione dell'app. DA AGGIORNARE a ogni aggiornamento: numero, data e una riga in "storia".
  * Compare in fondo al menu laterale (per tutti) e in Info di sistema > Stato del sistema (amministratore). */
 window.LEMMI_VERSIONE = {
-  numero: '0.86.1',
+  numero: '0.87.0',
   data: '2026-12-10',               // data dell'ultimo aggiornamento (aaaa-mm-gg)
   storia: [
+    { n: '0.87.0', data: '2026-12-10', t: 'Convocazioni per e-mail: elenco dei destinatari selezionabile (Tutti, Nessuno, Compagni e Maestri, Solo Maestri, ricerca); nelle tornate di grado preselezionati solo i Fratelli che possono partecipare; vale sia per l’invio dall’app sia per il programma di posta' },
     { n: '0.86.1', data: '2026-12-10', t: 'Convocazione delle tornate informali telematiche con il testo della Segreteria («d’ordine del Maestro Venerabile…», link Meet, TFA) e firma del Segretario in carica presa dalla Storia delle cariche' },
     { n: '0.86.0', data: '2026-12-10', t: 'Convocazioni: «Invio dall’app» dalla casella della Loggia (posta Aruba, funzione invia-convocazione, password solo nei segreti di Supabase): prova a sé stessi, invio a tutti i Fratelli attivi in copia nascosta a gruppi, registro con canale e indirizzi non recapitati, stato «Convocata». Resta disponibile l’invio dal proprio programma di posta. Script SQL 62' },
     { n: '0.85.1', data: '2026-12-10', t: 'Conto gestione: nella quadratura si apre l’elenco delle partite di giro escluse («vedi quali»)' },

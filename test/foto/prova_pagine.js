@@ -185,6 +185,13 @@ const SCHERMI = [{ nome: 'computer', viewport: { width: 1366, height: 860 } }, {
             if (!/Convocazione/.test(cv.ogg) || !/siete convocati/.test(cv.txt)) esito.fuori.push('convocazione per e-mail: oggetto o testo non preparati');
             if (cv.n !== String(fratelli.length)) esito.fuori.push('convocazione per e-mail: destinatari ' + cv.n + ' invece di ' + fratelli.length);
             await pg.screenshot({ path: path.join(cartellaFoto, nome + '_email.png') });
+            // destinatari selezionabili: «Solo Maestri» riduce l'elenco e aggiorna il pulsante
+            await pg.evaluate(() => { document.querySelector('#cv-dest').open = true; });
+            await pg.click('[data-cv-scegli="maestro"]');
+            const n = await pg.evaluate(() => [document.querySelector('#cv-n').textContent, document.querySelector('#cv-app-n').textContent, document.querySelectorAll('[data-cv-id]:checked').length]);
+            const maestri = fratelli.filter((f) => f.grado_attuale === 'maestro').length;
+            if (n[0] !== String(maestri) || n[1] !== String(maestri) || n[2] !== maestri) esito.fuori.push('destinatari: «Solo Maestri» dà ' + n.join('/') + ' invece di ' + maestri);
+            await pg.screenshot({ path: path.join(cartellaFoto, nome + '_email-destinatari.png') });
             await pg.click('.modal [data-chiudi]');
           }
         }

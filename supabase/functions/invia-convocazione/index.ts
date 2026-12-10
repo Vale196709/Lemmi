@@ -9,7 +9,7 @@
 //   SMTP_PORT      porta (predefinita 465; le porte 25 e 587 sono bloccate da Supabase)
 //   SMTP_NOME      nome del mittente che vedono i Fratelli
 // Azioni: "verifica" (prova l'accesso alla casella, non invia nulla), "prova" (invia solo a chi la usa),
-//         "invia" (a tutti i Fratelli attivi, in copia nascosta, a gruppi; registra l'invio).
+//         "invia" (ai Fratelli attivi scelti nell'app, o a tutti; in copia nascosta, a gruppi; registra l'invio).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import nodemailer from 'npm:nodemailer@6.9.16';
 
@@ -85,16 +85,20 @@ Deno.serve(async (req) => {
     if (!t) return risposta({ errore: 'Tornata non trovata.' }, 404);
 
     // 3. destinatari: Fratelli attivi, prima e-mail o (se manca o è sbagliata) la seconda; nessun doppione
-    const { data: fr, error: eF } = await admin.from('fratelli').select('email,email_2').eq('stato', 'attivo');
+    // se l'app manda l'elenco dei Fratelli scelti, si invia solo a loro (sempre e solo tra i Fratelli attivi)
+    const scelti: Set<string> | null = Array.isArray(b.fratelli) ? new Set(b.fratelli.map(String)) : null;
+    if (scelti && !scelti.size) return risposta({ errore: 'Nessun Fratello scelto.' }, 400);
+    const { data: fr, error: eF } = await admin.from('fratelli').select('id,email,email_2').eq('stato', 'attivo');
     if (eF) return risposta({ errore: 'Elenco dei Fratelli non letto: ' + eF.message }, 500);
     const visti = new Set<string>(); const dest: string[] = []; let senza = 0;
     for (const f of fr || []) {
+      if (scelti && !scelti.has(String(f.id))) continue;
       const e1 = String(f.email || '').trim(), e2 = String(f.email_2 || '').trim();
       const e = emailValida(e1) ? e1 : emailValida(e2) ? e2 : '';
       if (!e) { senza++; continue; }
       if (!visti.has(e.toLowerCase())) { visti.add(e.toLowerCase()); dest.push(e); }
     }
-    if (!dest.length) return risposta({ errore: 'Nessun Fratello attivo con un’e-mail valida.' }, 400);
+    if (!dest.length) return risposta({ errore: scelti ? 'Nessuno dei Fratelli scelti ha un’e-mail valida.' : 'Nessun Fratello attivo con un’e-mail valida.' }, 400);
 
     // 4. invio a gruppi: la casella stessa come destinatario principale, i Fratelli in copia nascosta
     let inviati = 0; const falliti: string[] = []; let ultimoErrore = '';

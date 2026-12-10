@@ -98,7 +98,12 @@
 
   // Fratelli attivi: chi ha un'e-mail valida (prima o, se manca o è sbagliata, la seconda) e chi no
   async function destinatari() {
-    const righe = chk(await state.sb.from('fratelli').select('id,cognome,nome,email,email_2,stato').eq('stato', 'attivo').order('cognome'));
+    const [righe, gradi] = await Promise.all([
+      state.sb.from('fratelli').select('id,cognome,nome,email,email_2,stato').eq('stato', 'attivo').order('cognome').order('nome').then(chk),
+      state.sb.from('v_fratelli_completi').select('id,grado_attuale').eq('stato', 'attivo').then((r) => (r.error ? [] : r.data || [])),
+    ]);
+    const gradoDi = new Map(gradi.map((g) => [g.id, g.grado_attuale]));
+    righe.forEach((f) => { f.grado = gradoDi.get(f.id) || null; });
     const valida = (e) => !!String(e || '').trim() && !(window.LemmiControlli && window.LemmiControlli.email(e).errore);
     const con = [], senza = [], visti = new Set();
     righe.forEach((f) => {
@@ -140,33 +145,53 @@
     let firma;
     try { [d, invii, firma] = await Promise.all([destinatari(), registro([t.id]), firmaSegretario()]); }
     catch (e) { $('#cv-b', ov).innerHTML = `<div class="notice">${esc(messaggioErrore(e))}</div>`; return; }
-    const indirizzi = d.con.map((x) => x.e);
+    // destinatari scelti: per le tornate di grado, preselezionati solo i Fratelli che possono partecipare
+    const AMMESSI = { maestro: ['maestro'], compagno: ['compagno', 'maestro'] };
+    const ammesso = (f, g) => !AMMESSI[g] || !f.grado || AMMESSI[g].includes(f.grado);
+    const gradoTornata = ['ordinaria', 'straordinaria'].includes(t.tipo) ? t.grado : null;
+    const scelti = new Set(d.con.filter((x) => ammesso(x.f, gradoTornata)).map((x) => x.f.id));
+    const sel = () => d.con.filter((x) => scelti.has(x.f.id));
+    const indirizzi = () => sel().map((x) => x.e);
+    const GR = { apprendista: 'Apprendista', compagno: 'Compagno', maestro: 'Maestro' };
     const mio = (state.user && state.user.email) || '';
     const senzaLink = t.tipo === 'informale' && !collegamento(t);
 
     $('#cv-b', ov).innerHTML = `
       ${senzaLink ? '<div class="notice mb-14">Conferenza via web senza collegamento: inserisci il link nella tornata o il link Meet ricorrente in Configurazione › Loggia.</div>' : ''}
       <div class="grid cols-3 mb-14">
-        <div class="stat"><div class="n">${d.con.length}</div><div class="l">Fratelli in copia nascosta (Ccn)</div></div>
+        <div class="stat"><div class="n" id="cv-n">${scelti.size}</div><div class="l">Fratelli scelti (in copia nascosta)</div></div>
         <div class="stat"><div class="n">${d.senza.length}</div><div class="l">Fratelli attivi senza e-mail valida</div></div>
         <div class="stat"><div class="n">${invii === null ? '—' : invii.length}</div><div class="l">Invii già registrati</div></div></div>
       <div class="form-grid">
         <div class="f s12"><label for="cv-ogg">Oggetto</label><input id="cv-ogg" value="${esc(oggetto(t))}"></div>
         <div class="f s12"><label for="cv-txt">Testo (puoi modificarlo prima di inviare)</label><textarea id="cv-txt" rows="14">${esc(testo(t, firma))}</textarea></div>
       </div>
+      <details class="card mt-8" id="cv-dest" ${scelti.size < d.con.length ? 'open' : ''}>
+        <summary><b>Destinatari</b>: <span id="cv-dest-n">${scelti.size}</span> di ${d.con.length} Fratelli con e-mail${gradoTornata && AMMESSI[gradoTornata] ? ` <span class="muted">(tornata di ${esc(GR[gradoTornata])}: preselezionati solo i Fratelli di quel grado${gradoTornata === 'compagno' ? ' e i Maestri' : ''})</span>` : ''}</summary>
+        <div class="actions mt-8" style="flex-wrap:wrap">
+          <button class="btn ghost small" type="button" data-cv-scegli="tutti">Tutti</button>
+          <button class="btn ghost small" type="button" data-cv-scegli="nessuno">Nessuno</button>
+          <button class="btn ghost small" type="button" data-cv-scegli="compagno">Compagni e Maestri</button>
+          <button class="btn ghost small" type="button" data-cv-scegli="maestro">Solo Maestri</button>
+          <input type="search" id="cv-cerca" placeholder="Cerca un Fratello…" style="max-width:220px">
+        </div>
+        <div class="cv-lista mt-8">${d.con.map((x) => `<label class="chk-riga cv-fr" data-nome="${esc((x.f.cognome + ' ' + x.f.nome).toLowerCase())}">
+          <input type="checkbox" data-cv-id="${esc(x.f.id)}" ${scelti.has(x.f.id) ? 'checked' : ''}>
+          <span>${esc(x.f.cognome + ' ' + x.f.nome)} <span class="muted t-small">${esc(GR[x.f.grado] || 'grado non indicato')} · ${esc(x.e)}</span></span></label>`).join('')}</div>
+      </details>
       <div class="card mt-8">
-        <p class="m-b6"><b>Invio dall’app</b> con la casella della Loggia: parte a tutti i Fratelli in copia nascosta e resta nel registro.</p>
+        <p class="m-b6"><b>Invio dall’app</b> con la casella della Loggia: parte ai Fratelli scelti in copia nascosta e resta nel registro.</p>
         ${t.stato === 'programmata' ? '<label class="chk-riga"><input type="checkbox" id="cv-app-stato" checked> Porta la tornata allo stato «Convocata»</label>' : ''}
         <div class="actions mt-8" style="flex-wrap:wrap">
           <button class="btn ghost" type="button" id="cv-prova">Invia una prova a me</button>
-          <button class="btn gold" type="button" id="cv-app" ${d.con.length ? '' : 'disabled'}>Invia a tutti i Fratelli (${d.con.length})</button>
+          <button class="btn gold" type="button" id="cv-app" ${scelti.size ? '' : 'disabled'}>Invia ai Fratelli scelti (<span id="cv-app-n">${scelti.size}</span>)</button>
         </div>
         <div id="cv-app-esito" class="mt-8"></div>
       </div>
       <p class="mt-14 m-b6"><b>Oppure dal tuo programma di posta</b></p>
       <div class="actions mt-8" style="flex-wrap:wrap">
-        <button class="btn ghost" type="button" id="cv-apri" ${d.con.length ? '' : 'disabled'}>Apri nel programma di posta</button>
-        <button class="btn ghost" type="button" id="cv-ind" ${d.con.length ? '' : 'disabled'}>Copia gli indirizzi</button>
+        <button class="btn ghost" type="button" id="cv-apri" ${scelti.size ? '' : 'disabled'}>Apri nel programma di posta</button>
+        <button class="btn ghost" type="button" id="cv-ind" ${scelti.size ? '' : 'disabled'}>Copia gli indirizzi</button>
         <button class="btn ghost" type="button" id="cv-cop">Copia il testo</button>
       </div>
       <div class="hint mt-8">L’e-mail parte dalla tua casella (quella impostata nel programma di posta del dispositivo)${mio ? ', con te stesso come destinatario principale' : ''} e i Fratelli in copia nascosta: nessuno vede gli indirizzi degli altri.</div>
@@ -183,8 +208,28 @@
 
     const ogg = () => $('#cv-ogg', ov).value.trim();
     const txt = () => $('#cv-txt', ov).value;
+    const aggiornaScelti = () => {
+      const n = scelti.size;
+      ['#cv-n', '#cv-dest-n', '#cv-app-n'].forEach((q) => { const el = $(q, ov); if (el) el.textContent = n; });
+      ['#cv-app', '#cv-apri', '#cv-ind'].forEach((q) => { const el = $(q, ov); if (el) el.disabled = !n; });
+      ov.querySelectorAll('[data-cv-id]').forEach((c) => { c.checked = scelti.has(c.dataset.cvId); });
+    };
+    ov.querySelectorAll('[data-cv-id]').forEach((c) => c.addEventListener('change', () => {
+      if (c.checked) scelti.add(c.dataset.cvId); else scelti.delete(c.dataset.cvId);
+      aggiornaScelti();
+    }));
+    ov.querySelectorAll('[data-cv-scegli]').forEach((b) => b.addEventListener('click', () => {
+      const k = b.dataset.cvScegli;
+      scelti.clear();
+      d.con.forEach((x) => { if (k === 'tutti' || (k !== 'nessuno' && ammesso(x.f, k))) scelti.add(x.f.id); });
+      aggiornaScelti();
+    }));
+    $('#cv-cerca', ov).addEventListener('input', (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      ov.querySelectorAll('.cv-fr').forEach((r) => { r.hidden = !!q && !r.dataset.nome.includes(q); });
+    });
     $('#cv-cop', ov).addEventListener('click', () => copia(ogg() + '\n\n' + txt(), 'Oggetto e testo copiati'));
-    $('#cv-ind', ov).addEventListener('click', () => copia(indirizzi.join(', '), indirizzi.length + ' indirizzi copiati: incollali nel campo Ccn'));
+    $('#cv-ind', ov).addEventListener('click', () => copia(indirizzi().join(', '), indirizzi().length + ' indirizzi copiati: incollali nel campo Ccn'));
     // invio dall'app: funzione Edge «invia-convocazione» (casella della Loggia, SMTP Aruba)
     const esitoApp = (html, cls) => { $('#cv-app-esito', ov).innerHTML = `<div class="${cls || 'muted'}">${html}</div>`; };
     async function chiama(corpo) {
@@ -208,11 +253,11 @@
       b.disabled = false;
     });
     $('#cv-app', ov).addEventListener('click', async (e) => {
-      if (!(await window.LemmiDialogo.chiedi('Inviare la convocazione a ' + d.con.length + ' Fratelli dalla casella della Loggia?\nL’invio non si può annullare.', { ok: 'Invia a tutti' }))) return;
+      if (!(await window.LemmiDialogo.chiedi('Inviare la convocazione a ' + scelti.size + ' Fratelli dalla casella della Loggia?\nL’invio non si può annullare.', { ok: 'Invia' }))) return;
       const b = e.currentTarget; b.disabled = true; esitoApp('Invio in corso, attendi qualche secondo…');
       const cb = $('#cv-app-stato', ov);
       try {
-        const r = await chiama({ azione: 'invia', tornata_id: t.id, oggetto: ogg(), testo: txt(), convocata: !!(cb && cb.checked) });
+        const r = await chiama({ azione: 'invia', tornata_id: t.id, oggetto: ogg(), testo: txt(), convocata: !!(cb && cb.checked), fratelli: Array.from(scelti) });
         if (r.falliti && r.falliti.length) {
           esitoApp(`Inviata a ${r.inviati} Fratelli. <b>Non recapitata a ${r.falliti.length}</b>: ${esc(r.falliti.join(', '))}. ${esc(r.errore || '')}`, 'notice');
         } else {
@@ -223,12 +268,12 @@
       } catch (err) { esitoApp(esc(err.message), 'notice'); b.disabled = false; }
     });
     $('#cv-apri', ov).addEventListener('click', async () => {
-      const q = (bcc) => 'mailto:' + encodeURIComponent(mio) + '?' + [bcc ? 'bcc=' + encodeURIComponent(indirizzi.join(',')) : '', 'subject=' + encodeURIComponent(ogg()), 'body=' + encodeURIComponent(txt())].filter(Boolean).join('&');
+      const q = (bcc) => 'mailto:' + encodeURIComponent(mio) + '?' + [bcc ? 'bcc=' + encodeURIComponent(indirizzi().join(',')) : '', 'subject=' + encodeURIComponent(ogg()), 'body=' + encodeURIComponent(txt())].filter(Boolean).join('&');
       let url = q(true);
       if (url.length > LIMITE_MAILTO) {
         // link troppo lungo per alcuni programmi: si apre senza Ccn e gli indirizzi vanno negli appunti
         url = q(false);
-        await copia(indirizzi.join(', '), 'Indirizzi copiati negli appunti: incollali nel campo Ccn');
+        await copia(indirizzi().join(', '), 'Indirizzi copiati negli appunti: incollali nel campo Ccn');
         toast('Molti destinatari: nel messaggio che si apre incolla gli indirizzi nel campo Ccn', 'warn');
       }
       location.href = url;
@@ -237,7 +282,7 @@
     $('#cv-segna', ov).addEventListener('click', async (e) => {
       const b = e.currentTarget; b.disabled = true;
       try {
-        chk(await state.sb.from('invii_convocazione').insert({ tornata_id: t.id, canale: 'email', destinatari: d.con.length, senza_email: d.senza.length, oggetto: ogg(),
+        chk(await state.sb.from('invii_convocazione').insert({ tornata_id: t.id, canale: 'email', destinatari: scelti.size, senza_email: d.senza.length, oggetto: ogg(),
           inviato_da: state.user && state.user.id, inviato_da_nome: (state.profilo && state.profilo.nome_visualizzato) || mio }));
         const cb = $('#cv-stato', ov);
         if (cb && cb.checked) { chk(await state.sb.from('tornate').update({ stato: 'convocata' }).eq('id', t.id)); t.stato = 'convocata'; }

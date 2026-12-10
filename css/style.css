@@ -370,6 +370,10 @@ th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 td.act { text-align: right; white-space: nowrap; }
 td.act .btn + .btn, td.act .btn.wa { margin-left: 4px; }
 .btn.mail { color: var(--info); }
+.cv-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 14px; max-height: 280px; overflow-y: auto; padding-right: 4px; }
+.cv-lista .chk-riga { align-items: flex-start !important; padding: 3px 0; }
+.cv-lista .chk-riga[hidden] { display: none; }
+#cv-dest summary { cursor: pointer; }
 .notice.ok-esito { background: var(--ok-bg); color: var(--ok); }
 .mail-stato .badge { margin-top: 4px; }
 tbody tr.click { cursor: pointer; }
