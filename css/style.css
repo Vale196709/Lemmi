@@ -370,6 +370,7 @@ th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 td.act { text-align: right; white-space: nowrap; }
 td.act .btn + .btn, td.act .btn.wa { margin-left: 4px; }
 .btn.mail { color: var(--info); }
+.notice.ok-esito { background: var(--ok-bg); color: var(--ok); }
 .mail-stato .badge { margin-top: 4px; }
 tbody tr.click { cursor: pointer; }
 tbody tr.click:hover td { background: var(--hover); }

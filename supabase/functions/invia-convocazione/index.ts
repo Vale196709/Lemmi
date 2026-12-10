@@ -1,0 +1,118 @@
+// Lemmi - funzione "invia-convocazione" (Supabase Edge Function), aggiornamento 62
+// Invia la convocazione di una tornata a tutti i Fratelli attivi dalla casella di posta della Loggia
+// (posta normale ospitata su Aruba), tramite SMTP sicuro sulla porta 465.
+// La usano amministratore, Venerabile e Segretario. Password e dati della casella restano nei segreti
+// di Supabase (Edge Functions > Secrets) e non arrivano mai nel sito:
+//   SMTP_PASSWORD  password della casella (obbligatoria, la inserisce l'amministratore)
+//   SMTP_USER      indirizzo della casella, usato anche come mittente
+//   SMTP_HOST      server in uscita (predefinito smtps.aruba.it)
+//   SMTP_PORT      porta (predefinita 465; le porte 25 e 587 sono bloccate da Supabase)
+//   SMTP_NOME      nome del mittente che vedono i Fratelli
+// Azioni: "verifica" (prova l'accesso alla casella, non invia nulla), "prova" (invia solo a chi la usa),
+//         "invia" (a tutti i Fratelli attivi, in copia nascosta, a gruppi; registra l'invio).
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import nodemailer from 'npm:nodemailer@6.9.16';
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const RUOLI = ['amministratore', 'venerabile', 'segretario'];
+const GRUPPO = 10;   // destinatari in copia nascosta per ogni e-mail (prudenza verso i limiti di Aruba)
+const risposta = (dati: unknown, stato = 200) =>
+  new Response(JSON.stringify(dati), { status: stato, headers: { ...CORS, 'Content-Type': 'application/json' } });
+const emailValida = (e: string) => /^[^\s@,;<>()"]+@[^\s@.][^\s@]*\.[A-Za-z]{2,}$/.test(e) && !/\.\./.test(e.split('@')[1] || '');
+const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function errorePosta(e: unknown): string {
+  const m = e instanceof Error ? e.message : String(e);
+  if (/auth|535|credentials|login/i.test(m)) return 'La casella ha rifiutato l’accesso: controlla indirizzo e password nei segreti di Supabase.';
+  if (/ENOTFOUND|getaddrinfo|dns/i.test(m)) return 'Server di posta non trovato: controlla SMTP_HOST.';
+  if (/timeout|ETIMEDOUT|ECONNREFUSED|connect/i.test(m)) return 'Il server di posta non risponde: controlla SMTP_HOST e SMTP_PORT (deve essere 465).';
+  return 'Errore del server di posta: ' + m;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  try {
+    const url = Deno.env.get('SUPABASE_URL')!, chiave = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const admin = createClient(url, chiave, { auth: { persistSession: false, autoRefreshToken: false } });
+
+    // 1. chi chiama: amministratore, Venerabile o Segretario
+    const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+    if (!token) return risposta({ errore: 'Accesso richiesto.' }, 401);
+    const { data: u, error: eU } = await admin.auth.getUser(token);
+    if (eU || !u?.user) return risposta({ errore: 'Accesso non riconosciuto: esci e rientra nell’app.' }, 401);
+    const comeUtente = createClient(url, chiave, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: 'Bearer ' + token } } });
+    const { data: ruolo } = await comeUtente.rpc('ruolo_corrente');
+    if (!RUOLI.includes(String(ruolo))) return risposta({ errore: 'Solo amministratore, Venerabile e Segretario possono inviare le convocazioni.' }, 403);
+
+    // 2. casella della Loggia
+    const utente = (Deno.env.get('SMTP_USER') || '').trim();
+    const password = Deno.env.get('SMTP_PASSWORD') || '';
+    const host = (Deno.env.get('SMTP_HOST') || 'smtps.aruba.it').trim();
+    const porta = Number(Deno.env.get('SMTP_PORT') || 465);
+    const nome = (Deno.env.get('SMTP_NOME') || 'Segreteria della Loggia').trim();
+    if (!utente || !password) return risposta({ configurata: false, errore: 'La casella della Loggia non è ancora configurata: manca ' + (!utente ? 'SMTP_USER' : 'SMTP_PASSWORD') + ' nei segreti di Supabase.' }, 400);
+    if (porta === 25 || porta === 587) return risposta({ errore: 'Supabase blocca le porte 25 e 587: usa la porta 465.' }, 400);
+    const posta = nodemailer.createTransport({ host, port: porta, secure: porta === 465, auth: { user: utente, pass: password }, connectionTimeout: 15000, greetingTimeout: 15000 });
+    const mittente = { name: nome, address: utente };
+
+    const b = await req.json().catch(() => ({}));
+    const azione = String(b.azione || '');
+
+    if (azione === 'verifica') {
+      try { await posta.verify(); } catch (e) { return risposta({ configurata: true, ok: false, errore: errorePosta(e) }); }
+      return risposta({ configurata: true, ok: true, mittente: utente });
+    }
+
+    const oggetto = String(b.oggetto || '').trim().slice(0, 300);
+    const testo = String(b.testo || '').slice(0, 20000);
+    if (!oggetto || !testo.trim()) return risposta({ errore: 'Oggetto e testo sono obbligatori.' }, 400);
+
+    if (azione === 'prova') {
+      const a = (u.user.email || '').trim();
+      if (!emailValida(a)) return risposta({ errore: 'Il tuo utente non ha un’e-mail valida a cui mandare la prova.' }, 400);
+      try { await posta.sendMail({ from: mittente, to: a, subject: '[PROVA] ' + oggetto, text: testo }); }
+      catch (e) { return risposta({ errore: errorePosta(e) }, 502); }
+      return risposta({ ok: true, a });
+    }
+
+    if (azione !== 'invia') return risposta({ errore: 'Azione non riconosciuta.' }, 400);
+    const tornataId = String(b.tornata_id || '');
+    const { data: t } = await admin.from('tornate').select('id,stato').eq('id', tornataId).maybeSingle();
+    if (!t) return risposta({ errore: 'Tornata non trovata.' }, 404);
+
+    // 3. destinatari: Fratelli attivi, prima e-mail o (se manca o è sbagliata) la seconda; nessun doppione
+    const { data: fr, error: eF } = await admin.from('fratelli').select('email,email_2').eq('stato', 'attivo');
+    if (eF) return risposta({ errore: 'Elenco dei Fratelli non letto: ' + eF.message }, 500);
+    const visti = new Set<string>(); const dest: string[] = []; let senza = 0;
+    for (const f of fr || []) {
+      const e1 = String(f.email || '').trim(), e2 = String(f.email_2 || '').trim();
+      const e = emailValida(e1) ? e1 : emailValida(e2) ? e2 : '';
+      if (!e) { senza++; continue; }
+      if (!visti.has(e.toLowerCase())) { visti.add(e.toLowerCase()); dest.push(e); }
+    }
+    if (!dest.length) return risposta({ errore: 'Nessun Fratello attivo con un’e-mail valida.' }, 400);
+
+    // 4. invio a gruppi: la casella stessa come destinatario principale, i Fratelli in copia nascosta
+    let inviati = 0; const falliti: string[] = []; let ultimoErrore = '';
+    for (let i = 0; i < dest.length; i += GRUPPO) {
+      const gruppo = dest.slice(i, i + GRUPPO);
+      try { await posta.sendMail({ from: mittente, to: utente, bcc: gruppo, subject: oggetto, text: testo }); inviati += gruppo.length; }
+      catch (e) { falliti.push(...gruppo); ultimoErrore = errorePosta(e); if (inviati === 0) break; }
+      if (i + GRUPPO < dest.length) await pausa(1500);
+    }
+    if (!inviati) return risposta({ errore: ultimoErrore || 'Invio non riuscito.' }, 502);
+
+    // 5. registro e stato della tornata
+    const meta = u.user.user_metadata || {};
+    await admin.from('invii_convocazione').insert({ tornata_id: t.id, canale: 'email_app', destinatari: inviati, senza_email: senza, non_recapitati: falliti.length,
+      oggetto, inviato_da: u.user.id, inviato_da_nome: String(meta.nome_visualizzato || u.user.email || '') });
+    if (b.convocata && t.stato === 'programmata') await admin.from('tornate').update({ stato: 'convocata' }).eq('id', t.id);
+    return risposta({ ok: true, inviati, senza_email: senza, falliti, errore: falliti.length ? ultimoErrore : undefined });
+  } catch (e) {
+    return risposta({ errore: 'Errore imprevisto: ' + (e instanceof Error ? e.message : String(e)) }, 500);
+  }
+});

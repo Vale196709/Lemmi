@@ -4,6 +4,8 @@
  * l'elenco di chi non ha un'e-mail valida. «Apri nel programma di posta» usa un link mailto:, quindi
  * l'e-mail parte dalla casella di chi la invia (es. Aruba). Dopo l'invio «Segna come inviata» la registra
  * (registro degli invii, script 58) e, se si vuole, porta la tornata allo stato «Convocata».
+ * Dalla v0.86.0 anche «Invio dall'app»: la funzione Edge «invia-convocazione» spedisce dalla casella della
+ * Loggia (SMTP Aruba, porta 465; password solo nei segreti di Supabase) a gruppi di Fratelli in Ccn e registra l'invio.
  * Conferenze via web: se la tornata non ha un collegamento si usa il link Meet ricorrente dei dati della Loggia. */
 (function () {
   'use strict';
@@ -83,7 +85,8 @@
     catch (e) { return null; }   // script 58 non ancora eseguito
   }
   const dataOra = (ts) => { const d = new Date(ts); return d.toLocaleDateString('it-IT') + ' ' + d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); };
-  const rigaInvio = (r) => `${dataOra(r.inviato_il)} · ${esc(r.inviato_da_nome || '')} · ${r.destinatari || 0} Fratelli${r.senza_email ? ` (${r.senza_email} senza e-mail)` : ''}`;
+  const CANALE = { email_app: 'dall’app', email: 'dal programma di posta', whatsapp: 'WhatsApp' };
+  const rigaInvio = (r) => `${dataOra(r.inviato_il)} · ${esc(r.inviato_da_nome || '')} · ${esc(CANALE[r.canale] || '')} · ${r.destinatari || 0} Fratelli${r.senza_email ? ` (${r.senza_email} senza e-mail)` : ''}${r.non_recapitati ? ` · ${r.non_recapitati} non recapitati` : ''}`;
 
   async function copia(t, ok) {
     try { await navigator.clipboard.writeText(t); toast(ok, 'ok'); return true; } catch (e) { toast('Copia non riuscita: seleziona il testo e copialo a mano', 'bad'); return false; }
@@ -118,8 +121,18 @@
         <div class="f s12"><label for="cv-ogg">Oggetto</label><input id="cv-ogg" value="${esc(oggetto(t))}"></div>
         <div class="f s12"><label for="cv-txt">Testo (puoi modificarlo prima di inviare)</label><textarea id="cv-txt" rows="14">${esc(testo(t))}</textarea></div>
       </div>
+      <div class="card mt-8">
+        <p class="m-b6"><b>Invio dall’app</b> con la casella della Loggia: parte a tutti i Fratelli in copia nascosta e resta nel registro.</p>
+        ${t.stato === 'programmata' ? '<label class="chk-riga"><input type="checkbox" id="cv-app-stato" checked> Porta la tornata allo stato «Convocata»</label>' : ''}
+        <div class="actions mt-8" style="flex-wrap:wrap">
+          <button class="btn ghost" type="button" id="cv-prova">Invia una prova a me</button>
+          <button class="btn gold" type="button" id="cv-app" ${d.con.length ? '' : 'disabled'}>Invia a tutti i Fratelli (${d.con.length})</button>
+        </div>
+        <div id="cv-app-esito" class="mt-8"></div>
+      </div>
+      <p class="mt-14 m-b6"><b>Oppure dal tuo programma di posta</b></p>
       <div class="actions mt-8" style="flex-wrap:wrap">
-        <button class="btn gold" type="button" id="cv-apri" ${d.con.length ? '' : 'disabled'}>Apri nel programma di posta</button>
+        <button class="btn ghost" type="button" id="cv-apri" ${d.con.length ? '' : 'disabled'}>Apri nel programma di posta</button>
         <button class="btn ghost" type="button" id="cv-ind" ${d.con.length ? '' : 'disabled'}>Copia gli indirizzi</button>
         <button class="btn ghost" type="button" id="cv-cop">Copia il testo</button>
       </div>
@@ -139,6 +152,43 @@
     const txt = () => $('#cv-txt', ov).value;
     $('#cv-cop', ov).addEventListener('click', () => copia(ogg() + '\n\n' + txt(), 'Oggetto e testo copiati'));
     $('#cv-ind', ov).addEventListener('click', () => copia(indirizzi.join(', '), indirizzi.length + ' indirizzi copiati: incollali nel campo Ccn'));
+    // invio dall'app: funzione Edge «invia-convocazione» (casella della Loggia, SMTP Aruba)
+    const esitoApp = (html, cls) => { $('#cv-app-esito', ov).innerHTML = `<div class="${cls || 'muted'}">${html}</div>`; };
+    async function chiama(corpo) {
+      const { data: ses } = await state.sb.auth.getSession();
+      const headers = ses && ses.session ? { Authorization: 'Bearer ' + ses.session.access_token } : {};
+      const { data, error } = await state.sb.functions.invoke('invia-convocazione', { body: corpo, headers });
+      if (error) {
+        let msg = error.message || 'Errore';
+        const st = error.context && error.context.status;
+        try { const j = await error.context.json(); if (j && j.errore) msg = j.errore; } catch (_) { /* nessun dettaglio */ }
+        if (st === 404 || /failed to send|fetch/i.test(msg)) msg = 'La funzione «invia-convocazione» non risulta pubblicata su Supabase.';
+        throw new Error(msg);
+      }
+      if (data && data.errore && !data.ok) throw new Error(data.errore);
+      return data || {};
+    }
+    $('#cv-prova', ov).addEventListener('click', async (e) => {
+      const b = e.currentTarget; b.disabled = true; esitoApp('Invio della prova in corso…');
+      try { const r = await chiama({ azione: 'prova', oggetto: ogg(), testo: txt() }); esitoApp('Prova inviata a ' + esc(r.a) + ': controlla la posta (anche nello spam).', 'notice ok-esito'); }
+      catch (err) { esitoApp(esc(err.message), 'notice'); }
+      b.disabled = false;
+    });
+    $('#cv-app', ov).addEventListener('click', async (e) => {
+      if (!(await window.LemmiDialogo.chiedi('Inviare la convocazione a ' + d.con.length + ' Fratelli dalla casella della Loggia?\nL’invio non si può annullare.', { ok: 'Invia a tutti' }))) return;
+      const b = e.currentTarget; b.disabled = true; esitoApp('Invio in corso, attendi qualche secondo…');
+      const cb = $('#cv-app-stato', ov);
+      try {
+        const r = await chiama({ azione: 'invia', tornata_id: t.id, oggetto: ogg(), testo: txt(), convocata: !!(cb && cb.checked) });
+        if (r.falliti && r.falliti.length) {
+          esitoApp(`Inviata a ${r.inviati} Fratelli. <b>Non recapitata a ${r.falliti.length}</b>: ${esc(r.falliti.join(', '))}. ${esc(r.errore || '')}`, 'notice');
+        } else {
+          toast('Convocazione inviata a ' + r.inviati + ' Fratelli', 'ok');
+          chiudi();
+          if (L.route) L.route();
+        }
+      } catch (err) { esitoApp(esc(err.message), 'notice'); b.disabled = false; }
+    });
     $('#cv-apri', ov).addEventListener('click', async () => {
       const q = (bcc) => 'mailto:' + encodeURIComponent(mio) + '?' + [bcc ? 'bcc=' + encodeURIComponent(indirizzi.join(',')) : '', 'subject=' + encodeURIComponent(ogg()), 'body=' + encodeURIComponent(txt())].filter(Boolean).join('&');
       let url = q(true);

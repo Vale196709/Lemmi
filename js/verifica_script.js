@@ -31,6 +31,7 @@
     { s: 59, cosa: 'Estratti conto conservati in Tesoreria', tipo: 'colonna', t: 'import_estratti', c: 'file_path' },
     { s: 60, cosa: 'Capitazione automatica in una o due rate', tipo: 'colonna', t: 'fratelli', c: 'rate_capitazione' },
     { s: 61, cosa: 'Conto gestione salvato nel database', tipo: 'tabella', t: 'conto_gestione' },
+    { s: 62, cosa: 'Invio delle convocazioni dall’app', tipo: 'colonna', t: 'invii_convocazione', c: 'non_recapitati' },
   ];
 
   const mancante = (err) => {

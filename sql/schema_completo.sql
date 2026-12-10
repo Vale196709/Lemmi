@@ -3785,6 +3785,37 @@ drop policy if exists conto_gestione_cancellazione on public.conto_gestione;
 create policy conto_gestione_cancellazione on public.conto_gestione as PERMISSIVE for DELETE to public
   using ((ruolo_corrente() = ANY (ARRAY['amministratore'::ruolo_app, 'tesoriere'::ruolo_app])));
 
+-- Convocazioni per e-mail (aggiornamenti 58 e 62): link Meet ricorrente e registro degli invii
+alter table public.loggia add column if not exists link_meet text;
+create table if not exists public.invii_convocazione (
+  id uuid not null default gen_random_uuid(),
+  tornata_id uuid not null references public.tornate(id) on delete cascade,
+  canale text not null default 'email',
+  destinatari integer,
+  senza_email integer,
+  non_recapitati integer,
+  oggetto text,
+  inviato_da uuid default auth.uid(),
+  inviato_da_nome text,
+  inviato_il timestamp with time zone not null default now(),
+  constraint invii_convocazione_pkey primary key (id),
+  constraint invii_convocazione_canale_check check (canale in ('email', 'email_app', 'whatsapp'))
+);
+create index if not exists invii_convocazione_tornata_idx on public.invii_convocazione (tornata_id);
+alter table public.invii_convocazione enable row level security;
+
+drop policy if exists invii_convocazione_lettura on public.invii_convocazione;
+create policy invii_convocazione_lettura on public.invii_convocazione as PERMISSIVE for SELECT to public
+  using ((ruolo_corrente() = ANY (ARRAY['amministratore'::ruolo_app, 'venerabile'::ruolo_app, 'segretario'::ruolo_app])));
+
+drop policy if exists invii_convocazione_inserimento on public.invii_convocazione;
+create policy invii_convocazione_inserimento on public.invii_convocazione as PERMISSIVE for INSERT to public
+  with check ((ruolo_corrente() = ANY (ARRAY['amministratore'::ruolo_app, 'venerabile'::ruolo_app, 'segretario'::ruolo_app])) and inviato_da = auth.uid());
+
+drop policy if exists invii_convocazione_cancellazione on public.invii_convocazione;
+create policy invii_convocazione_cancellazione on public.invii_convocazione as PERMISSIVE for DELETE to public
+  using ((ruolo_corrente() = 'amministratore'::ruolo_app));
+
 -- archivio file: biblioteca (privato: t, limite: 52428800 byte)
 
 -- archivio file: estratti-conto (privato: t, limite: 20971520 byte; creato dallo script 59)
