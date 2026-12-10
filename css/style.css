@@ -718,6 +718,14 @@ tr.prossima-riga > td:first-child { box-shadow: inset 4px 0 0 var(--gold); }
 .tab-cal th, .tab-cal td { padding-left: 10px; padding-right: 10px; }
 .tab-cal td.act .btn { padding-left: 10px; padding-right: 10px; }
 .tab-cal td:first-child { white-space: nowrap; }
+.tab-cal .cal-az { display: inline-flex; gap: 4px; align-items: center; flex-wrap: nowrap; }
+.tab-cal .cal-az .btn { margin: 0 !important; min-width: 34px; justify-content: center; }
+.tab-cal .cal-link { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-weight: 600; }
+.tab-cal .cal-det-td { min-width: 180px; max-width: 320px; }
+.tab-cal .cal-det { font-size: .85rem; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; margin-top: 4px; }
+.tab-cal .cal-det.aperto { display: block; -webkit-line-clamp: unset; }
+.tab-cal .mail-stato .badge { white-space: nowrap; }
+.odg-breve { overflow-wrap: anywhere; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* Stato del sistema */
 .sys-grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }

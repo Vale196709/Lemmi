@@ -28,7 +28,8 @@ const fratelli = NOMI.map(([cognome, nome, grado], i) => ({
 const tornate = [
   { id: 't0', data: isoTra(0), tipo: 'ordinaria', grado: 'apprendista', ora: '20:30:00', stato: 'programmata', luogo: 'Casa massonica', relatore: 'Fr. Mario Rossi', ordine_del_giorno: '1. Lettura del verbale\n2. Tavola del Fr. Rossi\n3. Varie' },
   { id: 't1', data: isoTra(7), tipo: 'ordinaria', grado: 'apprendista', ora: '20:30:00', stato: 'programmata', luogo: 'Casa massonica' },
-  { id: 't2', data: isoTra(14), tipo: 'informale', grado: null, ora: '21:00:00', stato: 'programmata', link_online: 'https://meet.example/abc' },
+  { id: 't2', data: isoTra(14), tipo: 'informale', grado: null, ora: '21:00:00', stato: 'programmata', link_online: 'https://meet.example/abc',
+    ordine_del_giorno: 'test\n\n(Nessun titolo)\nLunedì, 4 gennaio 2027 · 21:00 - 22:00\nFuso orario: Europe/Rome\nInformazioni per partecipare di Google Meet\nLink alla videochiamata: https://meet.google.com/wnd-rhmg-gqv-collegamento-molto-lungo-senza-spazi' },
 ];
 const bussanti = [{ id: 'b1', cognome: 'Bruni', nome: 'Alberto', tipo_domanda: 'iniziazione', data_domanda: isoTra(-40), data_prima_votazione: isoTra(20), data_seconda_votazione: isoTra(50) }];
 const scadenze = fratelli.slice(0, 5).map((f, i) => ({ id: 's' + i, anno, rata_n: 1, rate_totali: 1, fratello_id: f.id, fratello: f.cognome + ' ' + f.nome, voce: 'Capitazione', voce_codice: 'capitazione',

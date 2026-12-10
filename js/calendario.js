@@ -285,11 +285,13 @@
         c.innerHTML = `<div class="card empty">${IC.inbox}<div>Nessuna tornata in calendario per il ${st.anno}.${puoScrivere() ? ' Usa “Genera calendario” per creare i rituali e le conferenze.' : ''}</div></div>`;
         return;
       }
+      const IC_MATITA = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>';
+      const IC_VIDEO = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg>';
       c.innerHTML = `<div class="table-wrap tab-cal"><table><thead><tr><th>Data e ora</th><th>Tipo</th><th>Grado</th><th>Luogo / collegamento</th><th>Dettagli</th><th>Stato</th><th></th></tr></thead><tbody>
         ${lista.map((t) => {
           const link = urlSicuro(L.collegamentoTornata ? L.collegamentoTornata(t) : t.link_online);
           const dove = t.tipo === 'informale'
-            ? (link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Apri collegamento</a>` : '<span class="muted">collegamento da indicare</span>')
+            ? (link ? `<a class="cal-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer" title="${esc(link)}">${IC_VIDEO} Collegati</a>` : '<span class="muted">collegamento da indicare</span>')
             : esc(t.luogo || '—');
           const segni = [L.agapi && L.agapi.haAgape(t) ? L.agapi.badge(t, st.agape[t.id]) : '', t.di_famiglia ? '<span class="badge gold">di Famiglia</span>' : '', t.formazione ? '<span class="badge info">formazione</span>' : '', t.solennita ? `<span class="badge gray">${esc(t.solennita)}</span>` : ''].filter(Boolean).join(' ');
           const extra = [t.relatore ? 'Relatore: ' + esc(t.relatore) : '', ...(st.lavori[t.id] || []).map((x) => 'Lavoro: ' + esc(x)), t.ordine_del_giorno ? esc(t.ordine_del_giorno).replace(/\n/g, '<br>') : ''].filter(Boolean).join('<br>');
@@ -299,11 +301,17 @@
             <td><span class="badge ${TIPO_BADGE[t.tipo]}">${esc(TIPI[t.tipo])}</span></td>
             <td>${t.tipo === 'informale' ? '—' : (t.grado ? esc(GRADI[t.grado]) : '<span class="muted">da stabilire</span>')}</td>
             <td>${dove}</td>
-            <td>${segni}${segni && extra ? '<br>' : ''}${extra ? `<span class="muted" style="font-size:.85rem">${extra}</span>` : ''}</td>
+            <td class="cal-det-td">${segni}${extra ? `<div class="cal-det muted" title="Clic per leggere tutto" tabindex="0">${extra}</div>` : ''}</td>
             <td>${L.badgeStato(t.stato, STATI[t.stato])}${L.posta ? '<br>' + L.posta.stato(t) : ''}${passata && t.stato === 'programmata' ? '<br><span class="muted t-small">da aggiornare</span>' : ''}</td>
-            <td class="act">${L.wa ? (L.wa.tornate[t.id] = t, L.wa.tornata(t)) : ''}${L.posta ? (L.posta.tornate[t.id] = t, L.posta.tornata(t)) : ''} ${puoScrivere() ? `<button class="btn ghost small" data-mod="${esc(t.id)}">Modifica</button>` : ''}</td></tr>`;
+            <td class="act"><div class="cal-az">${L.wa ? (L.wa.tornate[t.id] = t, L.wa.tornata(t)) : ''}${L.posta ? (L.posta.tornate[t.id] = t, L.posta.tornata(t)) : ''} ${puoScrivere() ? `<button class="btn ghost small" data-mod="${esc(t.id)}" title="Modifica la tornata" aria-label="Modifica la tornata">${IC_MATITA}</button>` : ''}</div></td></tr>`;
         }).join('')}</tbody></table></div>`;
       if (L.posta) L.posta.segnaInviate(c);
+      // dettagli lunghi: tre righe, clic per aprirli tutti
+      $$('.cal-det', c).forEach((d) => {
+        const apri = () => d.classList.toggle('aperto');
+        d.addEventListener('click', apri);
+        d.addEventListener('keydown', (e) => { if (e.key === 'Enter') apri(); });
+      });
       $$('[data-mod]', c).forEach((b) => b.addEventListener('click', () => apriTornata(st.righe.find((x) => x.id === b.dataset.mod))));
       $$('[data-agape]', c).forEach((b) => b.addEventListener('click', () => L.agapi.apri(st.righe.find((x) => x.id === b.dataset.agape))));
       const vai = () => { const r = pross && document.getElementById('t-' + pross.id); if (r && r.scrollIntoView) r.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'start' }); };
