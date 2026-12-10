@@ -124,6 +124,16 @@
   const dataOra = (ts) => { const d = new Date(ts); return d.toLocaleDateString('it-IT') + ' ' + d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); };
   const CANALE = { email_app: 'dall’app', email: 'dal programma di posta', whatsapp: 'WhatsApp' };
   const rigaInvio = (r) => `${dataOra(r.inviato_il)} · ${esc(r.inviato_da_nome || '')} · ${esc(CANALE[r.canale] || '')} · ${r.destinatari || 0} Fratelli${r.senza_email ? ` (${r.senza_email} senza e-mail)` : ''}${r.non_recapitati ? ` · ${r.non_recapitati} non recapitati` : ''}`;
+  // riga del registro apribile con l'elenco dei Fratelli raggiunti (dagli invii registrati dalla v0.88.0)
+  function voceInvio(r) {
+    const el = Array.isArray(r.elenco) ? r.elenco : null;
+    if (!el || !el.length) return `<li>${rigaInvio(r)}${r.canale !== 'whatsapp' ? ' <span class="muted t-small">(elenco dei nomi non disponibile)</span>' : ''}</li>`;
+    const ko = el.filter((x) => x.esito === 'non_recapitata');
+    return `<li><details class="cv-reg"><summary>${rigaInvio(r)} · <u>vedi i nomi</u></summary>
+      ${ko.length ? `<div class="notice mt-8"><b>Non recapitata a:</b> ${ko.map((x) => esc(x.nome + ' (' + x.email + ')')).join(', ')}</div>` : ''}
+      <ol class="cv-reg-lista mt-8">${el.map((x) => `<li class="${x.esito === 'non_recapitata' ? 'ko' : ''}">${esc(x.nome)} <span class="muted t-small">${esc(x.email)}${x.esito === 'non_recapitata' ? ' · non recapitata' : ''}</span></li>`).join('')}</ol>
+    </details></li>`;
+  }
 
   async function copia(t, ok) {
     try { await navigator.clipboard.writeText(t); toast(ok, 'ok'); return true; } catch (e) { toast('Copia non riuscita: seleziona il testo e copialo a mano', 'bad'); return false; }
@@ -204,7 +214,7 @@
         <div class="hint">Compaiono anche in Info di sistema › Dati da completare.</div></details>` : ''}
       <div class="mt-14"><b>Registro degli invii</b>
         ${invii === null ? '<div class="notice mt-8">Il registro non è attivo: esegui lo script SQL 58 in Supabase.</div>'
-          : invii.length ? `<ul class="mt-8">${invii.map((r) => `<li>${rigaInvio(r)}</li>`).join('')}</ul>` : '<div class="muted mt-8">Nessun invio registrato per questa tornata.</div>'}</div>`;
+          : invii.length ? `<ul class="mt-8">${invii.map(voceInvio).join('')}</ul>` : '<div class="muted mt-8">Nessun invio registrato per questa tornata.</div>'}</div>`;
 
     const ogg = () => $('#cv-ogg', ov).value.trim();
     const txt = () => $('#cv-txt', ov).value;
@@ -284,7 +294,8 @@
       const b = e.currentTarget; b.disabled = true;
       try {
         chk(await state.sb.from('invii_convocazione').insert({ tornata_id: t.id, canale: 'email', destinatari: scelti.size, senza_email: d.senza.length, oggetto: ogg(),
-          inviato_da: state.user && state.user.id, inviato_da_nome: (state.profilo && state.profilo.nome_visualizzato) || mio }));
+          inviato_da: state.user && state.user.id, inviato_da_nome: (state.profilo && state.profilo.nome_visualizzato) || mio,
+          elenco: sel().map((x) => ({ id: x.f.id, nome: x.f.cognome + ' ' + x.f.nome, email: x.e, esito: 'inviata' })) }));
         const cb = $('#cv-stato', ov);
         if (cb && cb.checked) { chk(await state.sb.from('tornate').update({ stato: 'convocata' }).eq('id', t.id)); t.stato = 'convocata'; }
         toast('Invio registrato', 'ok');
@@ -301,7 +312,7 @@
   function segna(el, invii) {
     if (!el || !invii || !invii.length) return;
     const ult = invii[0];
-    el.innerHTML = `<span class="badge ok" title="${esc(invii.length + (invii.length === 1 ? ' invio registrato' : ' invii registrati'))}">✉ inviata il ${esc(new Date(ult.inviato_il).toLocaleDateString('it-IT'))}</span>`;
+    el.innerHTML = `<span class="badge ok" title="${esc('Ultimo invio il ' + new Date(ult.inviato_il).toLocaleDateString('it-IT') + ' · ' + invii.length + (invii.length === 1 ? ' invio registrato' : ' invii registrati'))}">✉ inviata ${esc(new Date(ult.inviato_il).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }))}</span>`;
   }
 
   /* ---------- interfaccia per Calendario e modalità Tornata ---------- */

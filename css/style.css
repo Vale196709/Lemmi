@@ -725,6 +725,9 @@ tr.prossima-riga > td:first-child { box-shadow: inset 4px 0 0 var(--gold); }
 .tab-cal .cal-det { font-size: .85rem; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; margin-top: 4px; }
 .tab-cal .cal-det.aperto { display: block; -webkit-line-clamp: unset; }
 .tab-cal .mail-stato .badge { white-space: nowrap; }
+.cv-reg summary { cursor: pointer; }
+.cv-reg-lista { columns: 2 240px; margin: 0; padding-left: 22px; font-size: .92rem; }
+.cv-reg-lista li.ko { color: var(--bad); }
 .odg-breve { overflow-wrap: anywhere; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* Stato del sistema */

@@ -10,7 +10,8 @@
 //   SMTP_NOME      nome del mittente che vedono i Fratelli
 //   SIGILLO_URL    (facoltativo) immagine in fondo all'e-mail; predefinita: icons/sigillo-loggia.png del repository
 // Azioni: "verifica" (prova l'accesso alla casella, non invia nulla), "prova" (invia solo a chi la usa),
-//         "invia" (ai Fratelli attivi scelti nell'app, o a tutti; in copia nascosta, a gruppi; registra l'invio).
+//         "invia" (ai Fratelli attivi scelti nell'app, o a tutti; in copia nascosta, a gruppi; registra l'invio
+//         con l'elenco dei Fratelli raggiunti: colonna "elenco", script 63).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import nodemailer from 'npm:nodemailer@6.9.16';
 import { Buffer } from 'node:buffer';
@@ -111,15 +112,17 @@ Deno.serve(async (req) => {
     // se l'app manda l'elenco dei Fratelli scelti, si invia solo a loro (sempre e solo tra i Fratelli attivi)
     const scelti: Set<string> | null = Array.isArray(b.fratelli) ? new Set(b.fratelli.map(String)) : null;
     if (scelti && !scelti.size) return risposta({ errore: 'Nessun Fratello scelto.' }, 400);
-    const { data: fr, error: eF } = await admin.from('fratelli').select('id,email,email_2').eq('stato', 'attivo');
+    const { data: fr, error: eF } = await admin.from('fratelli').select('id,cognome,nome,email,email_2').eq('stato', 'attivo').order('cognome').order('nome');
     if (eF) return risposta({ errore: 'Elenco dei Fratelli non letto: ' + eF.message }, 500);
     const visti = new Set<string>(); const dest: string[] = []; let senza = 0;
+    const elenco: { id: string; nome: string; email: string; esito: string }[] = [];
     for (const f of fr || []) {
       if (scelti && !scelti.has(String(f.id))) continue;
       const e1 = String(f.email || '').trim(), e2 = String(f.email_2 || '').trim();
       const e = emailValida(e1) ? e1 : emailValida(e2) ? e2 : '';
       if (!e) { senza++; continue; }
       if (!visti.has(e.toLowerCase())) { visti.add(e.toLowerCase()); dest.push(e); }
+      elenco.push({ id: String(f.id), nome: [f.cognome, f.nome].filter(Boolean).join(' '), email: e, esito: 'inviata' });
     }
     if (!dest.length) return risposta({ errore: scelti ? 'Nessuno dei Fratelli scelti ha un’e-mail valida.' : 'Nessun Fratello attivo con un’e-mail valida.' }, 400);
 
@@ -134,10 +137,12 @@ Deno.serve(async (req) => {
     }
     if (!inviati) return risposta({ errore: ultimoErrore || 'Invio non riuscito.' }, 502);
 
-    // 5. registro e stato della tornata
+    // 5. registro (con l'elenco dei Fratelli e l'esito di ciascuno) e stato della tornata
+    const nonRecapitati = new Set(falliti.map((x) => x.toLowerCase()));
+    elenco.forEach((x) => { if (nonRecapitati.has(x.email.toLowerCase())) x.esito = 'non_recapitata'; });
     const meta = u.user.user_metadata || {};
     await admin.from('invii_convocazione').insert({ tornata_id: t.id, canale: 'email_app', destinatari: inviati, senza_email: senza, non_recapitati: falliti.length,
-      oggetto, inviato_da: u.user.id, inviato_da_nome: String(meta.nome_visualizzato || u.user.email || '') });
+      elenco, oggetto, inviato_da: u.user.id, inviato_da_nome: String(meta.nome_visualizzato || u.user.email || '') });
     if (b.convocata && t.stato === 'programmata') await admin.from('tornate').update({ stato: 'convocata' }).eq('id', t.id);
     return risposta({ ok: true, inviati, senza_email: senza, falliti, errore: falliti.length ? ultimoErrore : undefined });
   } catch (e) {

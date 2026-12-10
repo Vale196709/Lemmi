@@ -61,6 +61,8 @@ TABELLE.segreteria_attivita = [
 ];
 TABELLE.segreteria_eventi = [{ id: 'ev1', attivita_id: 'd2', data: isoTra(-20), tipo: 'invio', mezzo: 'PEC', descrizione: 'Inviata con il verbale delle elezioni' }];
 TABELLE.elezioni = [{ id: 'e1', anno_massonico: 2027, data_elezione: isoTra(-60) }];
+TABELLE.invii_convocazione = [{ id: 'ic1', tornata_id: 't0', canale: 'email_app', destinatari: 3, senza_email: 0, non_recapitati: 1, oggetto: 'Convocazione', inviato_da_nome: 'Segretario', inviato_il: new Date().toISOString(),
+  elenco: fratelli.slice(0, 3).map((f, i) => ({ id: f.id, nome: f.cognome + ' ' + f.nome, email: f.email, esito: i === 2 ? 'non_recapitata' : 'inviata' })) }];
 const NV_ORA = Date.now();   // orario fisso per le «Novità» (non cambia tra una richiesta e l'altra)
 const RPC = {
   elenco_autori_tavole: fratelli.map((f, i) => ({ id: f.id, cognome: f.cognome, nome: f.nome, stato: i === 2 ? 'oriente_eterno' : 'attivo' })),
@@ -185,6 +187,12 @@ const SCHERMI = [{ nome: 'computer', viewport: { width: 1366, height: 860 } }, {
             const cv = await pg.evaluate(() => ({ ogg: document.querySelector('#cv-ogg').value, txt: document.querySelector('#cv-txt').value, n: document.querySelector('.modal .stat .n').textContent }));
             if (!/Convocazione/.test(cv.ogg) || !/siete convocati/.test(cv.txt)) esito.fuori.push('convocazione per e-mail: oggetto o testo non preparati');
             if (cv.n !== String(fratelli.length)) esito.fuori.push('convocazione per e-mail: destinatari ' + cv.n + ' invece di ' + fratelli.length);
+            // registro con i nomi: «vedi i nomi» apre l'elenco con i non recapitati in evidenza
+            if (await pg.$('.cv-reg summary')) {
+              await pg.click('.cv-reg summary');
+              const nomi = await pg.evaluate(() => [document.querySelectorAll('.cv-reg-lista li').length, document.querySelectorAll('.cv-reg-lista li.ko').length]);
+              if (nomi[0] !== 3 || nomi[1] !== 1) esito.fuori.push('registro degli invii: elenco dei nomi ' + nomi.join('/') + ' invece di 3/1');
+            } else esito.fuori.push('registro degli invii: manca «vedi i nomi»');
             await pg.screenshot({ path: path.join(cartellaFoto, nome + '_email.png') });
             // destinatari selezionabili: «Solo Maestri» riduce l'elenco e aggiorna il pulsante
             await pg.evaluate(() => { document.querySelector('#cv-dest').open = true; });

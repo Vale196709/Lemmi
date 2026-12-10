@@ -32,6 +32,7 @@
     { s: 60, cosa: 'Capitazione automatica in una o due rate', tipo: 'colonna', t: 'fratelli', c: 'rate_capitazione' },
     { s: 61, cosa: 'Conto gestione salvato nel database', tipo: 'tabella', t: 'conto_gestione' },
     { s: 62, cosa: 'Invio delle convocazioni dall’app', tipo: 'colonna', t: 'invii_convocazione', c: 'non_recapitati' },
+    { s: 63, cosa: 'Elenco dei Fratelli raggiunti dalle convocazioni', tipo: 'colonna', t: 'invii_convocazione', c: 'elenco' },
   ];
 
   const mancante = (err) => {

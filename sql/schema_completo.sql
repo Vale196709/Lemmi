@@ -3785,7 +3785,7 @@ drop policy if exists conto_gestione_cancellazione on public.conto_gestione;
 create policy conto_gestione_cancellazione on public.conto_gestione as PERMISSIVE for DELETE to public
   using ((ruolo_corrente() = ANY (ARRAY['amministratore'::ruolo_app, 'tesoriere'::ruolo_app])));
 
--- Convocazioni per e-mail (aggiornamenti 58 e 62): link Meet ricorrente e registro degli invii
+-- Convocazioni per e-mail (aggiornamenti 58, 62 e 63): link Meet ricorrente e registro degli invii
 alter table public.loggia add column if not exists link_meet text;
 create table if not exists public.invii_convocazione (
   id uuid not null default gen_random_uuid(),
@@ -3794,6 +3794,7 @@ create table if not exists public.invii_convocazione (
   destinatari integer,
   senza_email integer,
   non_recapitati integer,
+  elenco jsonb,
   oggetto text,
   inviato_da uuid default auth.uid(),
   inviato_da_nome text,
