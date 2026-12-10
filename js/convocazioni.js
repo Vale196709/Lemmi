@@ -180,7 +180,7 @@
           <span>${esc(x.f.cognome + ' ' + x.f.nome)} <span class="muted t-small">${esc(GR[x.f.grado] || 'grado non indicato')} · ${esc(x.e)}</span></span></label>`).join('')}</div>
       </details>
       <div class="card mt-8">
-        <p class="m-b6"><b>Invio dall’app</b> con la casella della Loggia: parte ai Fratelli scelti in copia nascosta e resta nel registro.</p>
+        <p class="m-b6"><b>Invio dall’app</b> con la casella della Loggia: parte ai Fratelli scelti in copia nascosta, con il sigillo della Loggia in fondo, e resta nel registro.</p>
         ${t.stato === 'programmata' ? '<label class="chk-riga"><input type="checkbox" id="cv-app-stato" checked> Porta la tornata allo stato «Convocata»</label>' : ''}
         <div class="actions mt-8" style="flex-wrap:wrap">
           <button class="btn ghost" type="button" id="cv-prova">Invia una prova a me</button>
@@ -194,7 +194,7 @@
         <button class="btn ghost" type="button" id="cv-ind" ${scelti.size ? '' : 'disabled'}>Copia gli indirizzi</button>
         <button class="btn ghost" type="button" id="cv-cop">Copia il testo</button>
       </div>
-      <div class="hint mt-8">L’e-mail parte dalla tua casella (quella impostata nel programma di posta del dispositivo)${mio ? ', con te stesso come destinatario principale' : ''} e i Fratelli in copia nascosta: nessuno vede gli indirizzi degli altri.</div>
+      <div class="hint mt-8">L’e-mail parte dalla tua casella (quella impostata nel programma di posta del dispositivo)${mio ? ', con te stesso come destinatario principale' : ''} e i Fratelli in copia nascosta: nessuno vede gli indirizzi degli altri. Da qui il sigillo della Loggia non si può aggiungere in automatico.</div>
       <div id="cv-dopo" class="card mt-14" hidden>
         <p class="m-b6"><b>Hai inviato l’e-mail?</b> Registrala, così resta traccia di quando e a quanti Fratelli è partita.</p>
         ${t.stato === 'programmata' ? '<label class="chk-riga"><input type="checkbox" id="cv-stato" checked> Porta la tornata allo stato «Convocata»</label>' : ''}

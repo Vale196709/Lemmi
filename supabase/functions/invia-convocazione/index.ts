@@ -8,10 +8,12 @@
 //   SMTP_HOST      server in uscita (predefinito smtps.aruba.it)
 //   SMTP_PORT      porta (predefinita 465; le porte 25 e 587 sono bloccate da Supabase)
 //   SMTP_NOME      nome del mittente che vedono i Fratelli
+//   SIGILLO_URL    (facoltativo) immagine in fondo all'e-mail; predefinita: icons/sigillo-loggia.png del repository
 // Azioni: "verifica" (prova l'accesso alla casella, non invia nulla), "prova" (invia solo a chi la usa),
 //         "invia" (ai Fratelli attivi scelti nell'app, o a tutti; in copia nascosta, a gruppi; registra l'invio).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import nodemailer from 'npm:nodemailer@6.9.16';
+import { Buffer } from 'node:buffer';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -24,6 +26,27 @@ const risposta = (dati: unknown, stato = 200) =>
   new Response(JSON.stringify(dati), { status: stato, headers: { ...CORS, 'Content-Type': 'application/json' } });
 const emailValida = (e: string) => /^[^\s@,;<>()"]+@[^\s@.][^\s@]*\.[A-Za-z]{2,}$/.test(e) && !/\.\./.test(e.split('@')[1] || '');
 const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// sigillo della Loggia in fondo all'e-mail (immagine incorporata, non un link esterno da sbloccare)
+const SIGILLO_URL = Deno.env.get('SIGILLO_URL') || 'https://raw.githubusercontent.com/Vale196709/Lemmi/main/icons/sigillo-loggia.png';
+let sigillo: Buffer | null = null;
+async function caricaSigillo(): Promise<Buffer | null> {
+  if (sigillo) return sigillo;
+  try {
+    const r = await fetch(SIGILLO_URL);
+    if (r.ok) sigillo = Buffer.from(await r.arrayBuffer());
+  } catch (_) { /* senza immagine */ }
+  return sigillo;
+}
+const escHtml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// testo semplice -> HTML: a capo, link cliccabili, sigillo in fondo
+async function messaggio(oggetto: string, testo: string) {
+  const img = await caricaSigillo();
+  const corpo = escHtml(testo).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>').replace(/\n/g, '<br>');
+  const html = `<div style="font-family:Georgia,'Times New Roman',serif;font-size:15px;line-height:1.5;color:#1a1a1a">${corpo}`
+    + (img ? '<br><br><img src="cid:sigillo@lemmi812" alt="R∴L∴ Adriano Lemmi n. 812 – Oriente di Roma" width="160" height="160" style="display:block;width:160px;height:auto">' : '') + '</div>';
+  return { subject: oggetto, text: testo, html, attachments: img ? [{ filename: 'sigillo-loggia.png', content: img, contentType: 'image/png', cid: 'sigillo@lemmi812' }] : [] };
+}
 
 function errorePosta(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e);
@@ -74,7 +97,7 @@ Deno.serve(async (req) => {
     if (azione === 'prova') {
       const a = (u.user.email || '').trim();
       if (!emailValida(a)) return risposta({ errore: 'Il tuo utente non ha un’e-mail valida a cui mandare la prova.' }, 400);
-      try { await posta.sendMail({ from: mittente, to: a, subject: '[PROVA] ' + oggetto, text: testo }); }
+      try { await posta.sendMail({ from: mittente, to: a, ...(await messaggio('[PROVA] ' + oggetto, testo)) }); }
       catch (e) { return risposta({ errore: errorePosta(e) }, 502); }
       return risposta({ ok: true, a });
     }
@@ -101,10 +124,11 @@ Deno.serve(async (req) => {
     if (!dest.length) return risposta({ errore: scelti ? 'Nessuno dei Fratelli scelti ha un’e-mail valida.' : 'Nessun Fratello attivo con un’e-mail valida.' }, 400);
 
     // 4. invio a gruppi: la casella stessa come destinatario principale, i Fratelli in copia nascosta
+    const msg = await messaggio(oggetto, testo);
     let inviati = 0; const falliti: string[] = []; let ultimoErrore = '';
     for (let i = 0; i < dest.length; i += GRUPPO) {
       const gruppo = dest.slice(i, i + GRUPPO);
-      try { await posta.sendMail({ from: mittente, to: utente, bcc: gruppo, subject: oggetto, text: testo }); inviati += gruppo.length; }
+      try { await posta.sendMail({ from: mittente, to: utente, bcc: gruppo, ...msg }); inviati += gruppo.length; }
       catch (e) { falliti.push(...gruppo); ultimoErrore = errorePosta(e); if (inviati === 0) break; }
       if (i + GRUPPO < dest.length) await pausa(1500);
     }
