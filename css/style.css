@@ -1013,3 +1013,28 @@ details.menu-az .menu-pop button.pericolo { color: var(--bad); }
 .cg-quad > div.ko { background: var(--gold-soft); }
 .cg-spieg { margin: 10px 0 0 18px; padding: 0; line-height: 1.7; }
 .cg-entrate tr.cg-ass td { opacity: .6; }
+
+/* Posta in arrivo (v0.90.0) */
+.pa-tab tr.pa-riga { cursor: pointer; }
+.pa-tab tr.pa-riga:hover td, .pa-tab tr.pa-riga:focus td { background: var(--chip); }
+.pa-tab tr.pa-nuovo td { font-weight: 700; }
+.pa-tab td.pa-da { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pa-tab td.pa-ogg { overflow-wrap: anywhere; }
+.pa-tab td.pa-data { white-space: nowrap; }
+.pa-pallino { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--gold, #c9a227); margin-right: 6px; vertical-align: middle; }
+.pa-pagine { align-items: center; justify-content: space-between; }
+.pa-intest { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
+.pa-intest dt { color: var(--label); font-weight: 600; }
+.pa-intest dd { margin: 0; overflow-wrap: anywhere; }
+.pa-allegati { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pa-cornice { width: 100%; height: 60vh; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.pa-testo { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .95rem; line-height: 1.5; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; max-height: 60vh; overflow: auto; }
+@media (max-width: 700px) {
+  .pa-tab thead { display: none; }
+  .pa-tab, .pa-tab tbody, .pa-tab tr, .pa-tab td { display: block; width: 100%; }
+  .pa-tab tr.pa-riga { padding: 8px 4px; border-bottom: 1px solid var(--line); }
+  .pa-tab td { border: 0 !important; padding: 1px 4px !important; text-align: left !important; }
+  .pa-tab tr.pa-riga:hover td, .pa-tab tr.pa-riga:focus td { background: transparent; }
+  .pa-tab td.pa-da { max-width: none; }
+  .pa-tab td.pa-data { color: var(--muted); font-size: .8rem; font-weight: 400; }
+}

@@ -9,7 +9,7 @@
   const TUTTI = ['amministratore', 'venerabile', 'segretario', 'tesoriere'];
   const SOCI = ['amministratore', 'venerabile', 'segretario'];
   const CONFRATELLI = TUTTI.concat('fratello');   // il profilo Fratello vede solo la propria scheda, il calendario e il proprio accesso
-  const ACCESSO_SEZ = { home: CONFRATELLI, libromatricola: SOCI, bussanti: SOCI, fratelli: SOCI, storia: SOCI, calendario: CONFRATELLI, biblioteca: CONFRATELLI, lavori: SOCI, elezioni: SOCI, piedilista: SOCI, pagamenti: ['amministratore', 'venerabile', 'tesoriere'], contogestione: ['amministratore', 'venerabile', 'tesoriere'], template: SOCI, procedure: SOCI, verbali: SOCI, loggia: CONFRATELLI, utenti: ['amministratore'], sistema: ['amministratore'], registro: ['amministratore'], cerca: SOCI, completa: SOCI, relazione: SOCI, archivio: SOCI, tornata: SOCI, rinnovi: SOCI, diario: SOCI, comunicazioni: SOCI };
+  const ACCESSO_SEZ = { home: CONFRATELLI, libromatricola: SOCI, bussanti: SOCI, fratelli: SOCI, storia: SOCI, calendario: CONFRATELLI, biblioteca: CONFRATELLI, lavori: SOCI, elezioni: SOCI, piedilista: SOCI, pagamenti: ['amministratore', 'venerabile', 'tesoriere'], contogestione: ['amministratore', 'venerabile', 'tesoriere'], template: SOCI, procedure: SOCI, verbali: SOCI, loggia: CONFRATELLI, utenti: ['amministratore'], sistema: ['amministratore'], registro: ['amministratore'], cerca: SOCI, completa: SOCI, relazione: SOCI, archivio: SOCI, tornata: SOCI, rinnovi: SOCI, diario: SOCI, comunicazioni: SOCI, posta: SOCI };
   const ETICHETTA_RUOLO = { amministratore: 'Amministratore', venerabile: 'Maestro Venerabile', segretario: 'Segretario', tesoriere: 'Tesoriere', fratello: 'Fratello' };
 
   const TIPI_DOMANDA = {
@@ -399,6 +399,7 @@
     { gruppo: 'segreteria', t: 'Segreteria', ic: IC.diario, sub: [
       { sez: 'calendario', href: '#/calendario', t: 'Calendario', ic: IC.calendar },
       { sez: 'comunicazioni', href: '#/comunicazioni', t: 'Comunicazioni', ic: IC.posta },
+      { sez: 'posta', href: '#/posta', t: 'Posta in arrivo', ic: IC.inbox },
       { sez: 'fratelli', href: '#/fratelli', t: 'Fratelli', ic: IC.users },
       { sez: 'bussanti', href: '#/bussanti', t: 'Bussanti', ic: IC.user },
       { sez: 'piedilista', href: '#/piedilista', t: 'Piè di lista', ic: IC.lista },

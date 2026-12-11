@@ -105,6 +105,7 @@ function rispostaSupabase(route, ruolo) {
   const json = (dati, extra) => route.fulfill({ status: 200, contentType: 'application/json', headers: Object.assign({ 'access-control-allow-origin': '*' }, extra || {}), body: JSON.stringify(dati) });
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
   if (url.pathname.startsWith('/auth/v1/')) return json(utente);
+  if (url.pathname === '/functions/v1/leggi-posta') return json(postaFinta(JSON.parse(req.postData() || '{}')));
   if (url.pathname.startsWith('/functions/v1/')) return json({});
   if (url.pathname.startsWith('/storage/v1/')) return json([]);
   const m = /^\/rest\/v1\/(rpc\/)?([a-z_0-9]+)/.exec(url.pathname);
@@ -129,17 +130,32 @@ function rispostaSupabase(route, ruolo) {
   }
   return json(dati, { 'content-range': `0-${Math.max(dati.length - 1, 0)}/${dati.length}` });
 }
+/* casella della Loggia finta per «Posta in arrivo» (funzione leggi-posta) */
+function postaFinta(b) {
+  const msg = [
+    { uid: 12, oggetto: 'Letto: Convocazione tornata del 15/12/2026', data: '2026-12-11T08:00:00Z', da: { nome: 'Bianchi Luca', email: 'luca@esempio.it' }, a: [], letto: false, risposto: false, allegati: false, ricevuta: true, dimensione: 900 },
+    { uid: 11, oggetto: 'Tavola per la tornata di lunedì con un oggetto molto lungo che non deve allargare la tabella', data: '2026-12-10T09:30:00Z', da: { nome: 'Rossi Mario', email: 'mario@esempio.it' }, a: [], letto: true, risposto: false, allegati: true, ricevuta: false, dimensione: 250000 },
+  ];
+  if (b.azione === 'cartelle') return { ok: true, casella: 'lazio.812@esempio.it', cartelle: [{ percorso: 'INBOX', nome: 'INBOX', speciale: '\\Inbox', totale: 2, non_letti: 1 }, { percorso: 'Inviata', nome: 'Inviata', speciale: '\\Sent', totale: 0, non_letti: 0 }] };
+  if (b.azione === 'elenco') return { ok: true, casella: 'lazio.812@esempio.it', cartella: 'INBOX', totale: 2, pagina: 1, per_pagina: 25, pagine: 1, messaggi: msg };
+  if (b.azione === 'apri') {
+    const m = msg.find((x) => x.uid === b.uid) || msg[0];
+    return Object.assign({}, m, { ok: true, cartella: 'INBOX', cc: [], rispondi_a: [], testo: 'Carissimi Fratelli, in allegato la tavola.', html: m.uid === 11 ? '<p>Carissimi <b>Fratelli</b>, in allegato la tavola. <img src="https://esempio.it/x.png"></p>' : '',
+      allegati: m.allegati ? [{ indice: 0, nome: 'tavola.pdf', tipo: 'application/pdf', dimensione: 250000, interno: false }] : [] });
+  }
+  return { ok: true };
+}
 const ora = Math.floor(Date.now() / 1000);
 const utente = { id: '11111111-1111-1111-1111-111111111111', aud: 'authenticated', role: 'authenticated', email: 'prova@esempio.it', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
 const sessione = { access_token: 'a.b.c', token_type: 'bearer', expires_in: 3600, expires_at: ora + 3600, refresh_token: 'r', user: utente };
 
 /* ---------- pagine da provare ---------- */
 const TUTTE = ['', 'cerca', 'calendario', 'pagamenti', 'fratelli', 'fratelli/' + fratelli[0].id, 'bussanti', 'bussanti/nuovo', 'storia', 'verbali', 'lavori',
-  'elezioni', 'piedilista', 'libromatricola', 'procedure', 'archivio', 'template', 'biblioteca', 'relazione', 'completa', 'loggia', 'utenti', 'sistema', 'registro', 'tornata', 'tornata/t2', 'rinnovi', 'diario', 'comunicazioni'];
+  'elezioni', 'piedilista', 'libromatricola', 'procedure', 'archivio', 'template', 'biblioteca', 'relazione', 'completa', 'loggia', 'utenti', 'sistema', 'registro', 'tornata', 'tornata/t2', 'rinnovi', 'diario', 'comunicazioni', 'posta'];
 const PROVE = [
   { ruolo: 'amministratore', pagine: TUTTE },
   { ruolo: 'venerabile', pagine: ['tornata/t0', 'rinnovi', 'diario'] },
-  { ruolo: 'segretario', pagine: ['', 'fratelli', 'procedure', 'tornata/t0', 'comunicazioni'] },
+  { ruolo: 'segretario', pagine: ['', 'fratelli', 'procedure', 'tornata/t0', 'comunicazioni', 'posta'] },
   { ruolo: 'tesoriere', pagine: ['', 'pagamenti'] },
   { ruolo: 'fratello', pagine: ['', 'calendario', 'biblioteca', 'loggia'] },
 ];
@@ -160,8 +176,9 @@ const SCHERMI = [{ nome: 'computer', viewport: { width: 1366, height: 860 } }, {
       await ctx.addInitScript((s) => { localStorage.setItem('sb-finto-auth-token', s); }, JSON.stringify(sessione));
       const pg = await ctx.newPage();
       let errori = [];
-      pg.on('pageerror', (e) => errori.push(String(e.message || e)));
-      pg.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errori.push(m.text()); });
+      pg.on('pageerror', (e) => { const t = String(e.message || e); if (!/sandboxed and lacks the 'allow-same-origin'/.test(t)) errori.push(t); });
+      // i messaggi della cornice protetta della posta (about:srcdoc) non contano: lì il blocco di script e immagini è voluto
+      pg.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text()) && !/^about:srcdoc/.test((m.location() || {}).url || '') && !/sandboxed and lacks the 'allow-same-origin'|violates the following Content Security Policy directive: "img-src data:"/.test(m.text())) errori.push(m.text()); });
       for (const h of prova.pagine) {
         errori = [];
         const nome = `${schermo.nome}_${prova.ruolo}_${(h || 'cruscotto').replace(/\//g, '-').replace(/-0{8}.*$/, '-scheda')}`;
@@ -235,6 +252,20 @@ const SCHERMI = [{ nome: 'computer', viewport: { width: 1366, height: 860 } }, {
           const r = await rq;
           const corpo = r ? JSON.parse(r.postData() || '{}') : null;
           if (!corpo || corpo.comunicazione !== true || corpo.fratelli.length !== fratelli.length || corpo.ricevuta !== true) esito.fuori.push('comunicazioni: richiesta di invio non corretta ' + (r ? r.postData() : 'assente'));
+        }
+        // Posta in arrivo: elenco dalla casella finta, apertura di un messaggio in cornice protetta con allegato
+        if (h === 'posta') {
+          const n = await pg.evaluate(() => document.querySelectorAll('.pa-riga').length);
+          if (n !== 2) esito.fuori.push('posta in arrivo: ' + n + ' messaggi invece di 2');
+          if (!(await pg.$('.pa-riga.pa-nuovo'))) esito.fuori.push('posta in arrivo: il messaggio non letto non è in evidenza');
+          if (await pg.$('[data-pa-uid="11"]')) {
+            await pg.click('[data-pa-uid="11"]');
+            await pg.waitForSelector('.pa-cornice', { timeout: 4000 }).catch(() => esito.fuori.push('posta in arrivo: il messaggio non si apre'));
+            const c = await pg.evaluate(() => { const f = document.querySelector('.pa-cornice'); return f ? [f.getAttribute('sandbox'), /img-src data:"/.test(f.srcdoc), !!document.querySelector('[data-pa-all]'), !!document.querySelector('#pa-mostra')] : null; });
+            if (!c || /allow-scripts|allow-same-origin/.test(c[0]) || !c[1] || !c[2] || !c[3]) esito.fuori.push('posta in arrivo: cornice, allegati o blocco delle immagini non corretti ' + JSON.stringify(c));
+            await pg.screenshot({ path: path.join(cartellaFoto, nome + '_messaggio.png') });
+            await pg.click('.modal [data-chiudi]');
+          }
         }
         if (prova.ruolo === 'fratello' && h === '' && await pg.$('#tv-carica')) {
           await pg.click('#tv-carica'); await pg.waitForTimeout(300);
