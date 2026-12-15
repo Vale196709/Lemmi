@@ -39,6 +39,7 @@ const movimenti = [
   { id: 'm2', conto_id: 'c1', conto: 'BancoPosta', data_operazione: anno + '-03-10', descrizione: 'SPESE TENUTA CONTO', importo: -12.5, categoria: 'Spese bancarie', stato: 'da_riconciliare' },
 ];
 const TABELLE = {
+  liberatoria_accettazioni: [{ id: 'la1', user_id: '11111111-1111-1111-1111-111111111111', versione: '1.0', hash_testo: 'abc123', condizioni: true, manleva: true, consenso_foto: true, consenso_recapiti: false, accettata_il: '2026-12-15T09:30:00Z', consensi_aggiornati_il: null }],
   fratelli, v_fratelli_completi: fratelli, v_fratelli_tesoreria: fratelli, tornate, bussanti,
   loggia: [{ id: 1, nome: 'Adriano Lemmi', numero: '812', oriente: 'Roma', indirizzo: 'Via di prova 1' }],
   v_scadenze_stato: scadenze, v_conto_movimenti: movimenti, conto_movimenti: movimenti,
@@ -151,13 +152,13 @@ const sessione = { access_token: 'a.b.c', token_type: 'bearer', expires_in: 3600
 
 /* ---------- pagine da provare ---------- */
 const TUTTE = ['', 'cerca', 'calendario', 'pagamenti', 'fratelli', 'fratelli/' + fratelli[0].id, 'bussanti', 'bussanti/nuovo', 'storia', 'verbali', 'lavori',
-  'elezioni', 'piedilista', 'libromatricola', 'procedure', 'archivio', 'template', 'biblioteca', 'relazione', 'completa', 'loggia', 'utenti', 'sistema', 'registro', 'tornata', 'tornata/t2', 'rinnovi', 'diario', 'comunicazioni', 'posta'];
+  'elezioni', 'piedilista', 'libromatricola', 'procedure', 'archivio', 'template', 'biblioteca', 'relazione', 'completa', 'loggia', 'utenti', 'sistema', 'registro', 'tornata', 'tornata/t2', 'rinnovi', 'diario', 'comunicazioni', 'posta', 'privacy'];
 const PROVE = [
   { ruolo: 'amministratore', pagine: TUTTE },
   { ruolo: 'venerabile', pagine: ['tornata/t0', 'rinnovi', 'diario'] },
   { ruolo: 'segretario', pagine: ['', 'fratelli', 'procedure', 'tornata/t0', 'comunicazioni', 'posta'] },
   { ruolo: 'tesoriere', pagine: ['', 'pagamenti'] },
-  { ruolo: 'fratello', pagine: ['', 'calendario', 'biblioteca', 'loggia'] },
+  { ruolo: 'fratello', pagine: ['', 'calendario', 'biblioteca', 'loggia', 'privacy'] },
 ];
 const SCHERMI = [{ nome: 'computer', viewport: { width: 1366, height: 860 } }, { nome: 'telefono', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }];
 

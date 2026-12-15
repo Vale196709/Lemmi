@@ -34,6 +34,7 @@
     { s: 62, cosa: 'Invio delle convocazioni dall’app', tipo: 'colonna', t: 'invii_convocazione', c: 'non_recapitati' },
     { s: 63, cosa: 'Elenco dei Fratelli raggiunti dalle convocazioni', tipo: 'colonna', t: 'invii_convocazione', c: 'elenco' },
     { s: 64, cosa: 'Comunicazioni ai Fratelli e ricevuta di lettura', tipo: 'colonna', t: 'invii_convocazione', c: 'ricevuta' },
+    { s: 65, cosa: 'Liberatoria al primo accesso e consensi privacy', tipo: 'tabella', t: 'liberatoria_accettazioni' },
   ];
 
   const mancante = (err) => {

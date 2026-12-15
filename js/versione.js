@@ -1,9 +1,10 @@
 /* Lemmi - versione dell'app. DA AGGIORNARE a ogni aggiornamento: numero, data e una riga in "storia".
  * Compare in fondo al menu laterale (per tutti) e in Info di sistema > Stato del sistema (amministratore). */
 window.LEMMI_VERSIONE = {
-  numero: '0.90.0',
-  data: '2026-12-11',               // data dell'ultimo aggiornamento (aaaa-mm-gg)
+  numero: '0.91.0',
+  data: '2026-12-15',               // data dell'ultimo aggiornamento (aaaa-mm-gg)
   storia: [
+    { n: '0.91.0', data: '2026-12-15', t: 'Liberatoria al primo accesso: prima di entrare ogni utente legge le condizioni d’uso, l’impegno di riservatezza e l’informativa privacy e le accetta con due caselle obbligatorie (A e B) e due consensi facoltativi (foto, recapiti visibili ai Fratelli); accettazione registrata con data, ora, versione e impronta del testo. Dopo l’accettazione la schermata non compare più: il testo si rilegge e si stampa a richiesta da Info di sistema › Privacy e consensi, dove si cambiano i consensi; l’amministratore vede chi ha accettato. Script SQL 65' },
     { n: '0.90.0', data: '2026-12-11', t: 'Nuova voce Segreteria › Posta in arrivo: la casella della Loggia letta dentro l’app in sola lettura (cartelle con i non letti, messaggi dal più recente, ricerca, solo non letti, testo e allegati, ricevute di lettura riconosciute). Nella casella non cambia nulla. Funzione leggi-posta da pubblicare su Supabase, nessuno script SQL' },
     { n: '0.89.0', data: '2026-12-10', t: 'Nuova voce Segreteria › Comunicazioni: e-mail libere ai Fratelli scelti dalla casella della Loggia, con sigillo, prova a sé stessi e storico con testo e nomi. Ricevuta di lettura facoltativa anche per le convocazioni (le ricevute arrivano nella casella della Loggia). Script SQL 64' },
     { n: '0.88.0', data: '2026-12-10', t: 'Registro delle convocazioni con i nomi: per ogni invio (dall’app o dal programma di posta) si salva l’elenco dei Fratelli raggiunti, apribile con «vedi i nomi», con in evidenza gli indirizzi non recapitati. Script SQL 63' },

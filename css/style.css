@@ -522,6 +522,22 @@ select[data-pres].pres-nascosta { display: none; }
 .login-card form { display: flex; flex-direction: column; gap: 14px; }
 .login-card .btn { width: 100%; padding: 12px; }
 
+/* Liberatoria al primo accesso (js/liberatoria.js) */
+.lib-card { width: min(720px, 100%); }
+.lib-testo { max-height: 46vh; overflow-y: auto; border: 1px solid var(--line, rgba(0,0,0,.12)); border-radius: 12px; padding: 14px 16px; margin: 0 0 14px; background: var(--bg, transparent); text-align: left; }
+.lib-testo h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.lib-testo p, .login-card .lib-testo p { text-align: justify; color: inherit; margin: 0 0 10px; line-height: 1.5; }
+.lib-testo .muted { color: var(--muted) !important; }
+.lib-info summary { cursor: pointer; font-weight: 600; margin: 6px 0 10px; }
+.lib-caselle { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.lib-casella { display: flex; gap: 10px; align-items: flex-start; text-align: left; font-weight: 400; line-height: 1.4; padding: 8px 10px; border-radius: 10px; background: var(--chip); margin-bottom: 8px; }
+.lib-casella input { margin-top: 3px; flex: 0 0 auto; width: 18px; height: 18px; }
+.lib-casella.obbl { outline: 1px solid var(--gold-soft); }
+.login-card .lib-nota { min-height: 1.2em; margin: 4px 0 10px; font-size: .85rem; }
+.lib-azioni { display: flex; gap: 8px; margin-top: 10px; }
+.login-card .lib-azioni .btn { padding: 8px; }
+@media (max-width: 600px) { .lib-testo p, .login-card .lib-testo p { text-align: left; } .lib-card { padding: 24px 16px; } }
+
 /* Cruscotto: striscia dei numeri e riquadri compatti */
 .cr-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 8px 14px; margin-bottom: 12px; }
 .cr-kpis { display: flex; flex-wrap: wrap; gap: 4px 6px; }

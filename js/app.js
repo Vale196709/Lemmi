@@ -9,7 +9,7 @@
   const TUTTI = ['amministratore', 'venerabile', 'segretario', 'tesoriere'];
   const SOCI = ['amministratore', 'venerabile', 'segretario'];
   const CONFRATELLI = TUTTI.concat('fratello');   // il profilo Fratello vede solo la propria scheda, il calendario e il proprio accesso
-  const ACCESSO_SEZ = { home: CONFRATELLI, libromatricola: SOCI, bussanti: SOCI, fratelli: SOCI, storia: SOCI, calendario: CONFRATELLI, biblioteca: CONFRATELLI, lavori: SOCI, elezioni: SOCI, piedilista: SOCI, pagamenti: ['amministratore', 'venerabile', 'tesoriere'], contogestione: ['amministratore', 'venerabile', 'tesoriere'], template: SOCI, procedure: SOCI, verbali: SOCI, loggia: CONFRATELLI, utenti: ['amministratore'], sistema: ['amministratore'], registro: ['amministratore'], cerca: SOCI, completa: SOCI, relazione: SOCI, archivio: SOCI, tornata: SOCI, rinnovi: SOCI, diario: SOCI, comunicazioni: SOCI, posta: SOCI };
+  const ACCESSO_SEZ = { home: CONFRATELLI, libromatricola: SOCI, bussanti: SOCI, fratelli: SOCI, storia: SOCI, calendario: CONFRATELLI, biblioteca: CONFRATELLI, lavori: SOCI, elezioni: SOCI, piedilista: SOCI, pagamenti: ['amministratore', 'venerabile', 'tesoriere'], contogestione: ['amministratore', 'venerabile', 'tesoriere'], template: SOCI, procedure: SOCI, verbali: SOCI, loggia: CONFRATELLI, utenti: ['amministratore'], sistema: ['amministratore'], registro: ['amministratore'], cerca: SOCI, completa: SOCI, relazione: SOCI, archivio: SOCI, tornata: SOCI, rinnovi: SOCI, diario: SOCI, comunicazioni: SOCI, posta: SOCI, privacy: CONFRATELLI };
   const ETICHETTA_RUOLO = { amministratore: 'Amministratore', venerabile: 'Maestro Venerabile', segretario: 'Segretario', tesoriere: 'Tesoriere', fratello: 'Fratello' };
 
   const TIPI_DOMANDA = {
@@ -278,7 +278,8 @@
     // apertura veloce: se questo telefono/computer ha già il profilo dell'ultima volta, la pagina compare subito
     // e intanto profilo e dati della Loggia si rileggono (in parallelo); se sono cambiati, la pagina si ridisegna.
     let c = null; try { c = JSON.parse(localStorage.getItem(CACHE_AVVIO) || 'null'); } catch (x) { c = null; }
-    const giaAperta = !!(c && c.u === user.id && c.p && RUOLI_ACCESSO.includes(c.p.ruolo));
+    // la liberatoria (js/liberatoria.js) va accettata prima di entrare: l'apertura veloce vale solo se è già accettata qui
+    const giaAperta = !!(c && c.u === user.id && c.p && RUOLI_ACCESSO.includes(c.p.ruolo)) && (!API.liberatoria || API.liberatoria.inCache(user.id));
     if (giaAperta) { state.profilo = c.p; state.loggia = c.l || {}; renderShell(); route(); }
     else $('#app').innerHTML = '<div class="loading"><span class="spin"></span></div>';
     try {
@@ -293,6 +294,10 @@
       const cambiato = !giaAperta || JSON.stringify(p) !== JSON.stringify(c.p) || JSON.stringify(loggia) !== JSON.stringify(c.l || {});
       state.profilo = p; state.loggia = loggia;
       try { localStorage.setItem(CACHE_AVVIO, JSON.stringify({ u: user.id, p, l: loggia })); } catch (e) { /* facoltativo */ }
+      if (API.liberatoria && !(await API.liberatoria.controlla(user.id))) {   // primo accesso o nuova versione del testo
+        API.liberatoria.mostra(() => { renderShell(); route(); });
+        return;
+      }
       if (cambiato) { renderShell(); route(); }
       if (API.codaVerbali) API.codaVerbali.invia();   // verbali salvati in tornata senza rete
     } catch (e) {
@@ -418,7 +423,7 @@
     { sez: 'pagamenti', href: '#/pagamenti', t: 'Tesoreria', ic: IC.euro, sub: [{ sez: 'contogestione', href: '#/contogestione', t: 'Conto gestione', ic: IC.lista }] },
     { sez: 'lavori', href: '#/lavori', t: 'Lavori e tavole', ic: IC.lavori },
     { sez: 'biblioteca', href: '#/biblioteca', t: 'Biblioteca', ic: IC.libro },
-    { gruppo: 'config', t: 'Info di sistema', ic: IC.gear, sub: [{ sez: 'loggia', href: '#/loggia', t: 'Loggia', ic: IC.building }, { sez: 'utenti', href: '#/utenti', t: 'Utenti del sistema', ic: IC.shield }, { sez: 'sistema', href: '#/sistema', t: 'Stato del sistema', ic: IC.gear }, { sez: 'registro', href: '#/registro', t: 'Registro attività', ic: IC.lavori }] },
+    { gruppo: 'config', t: 'Info di sistema', ic: IC.gear, sub: [{ sez: 'loggia', href: '#/loggia', t: 'Loggia', ic: IC.building }, { sez: 'utenti', href: '#/utenti', t: 'Utenti del sistema', ic: IC.shield }, { sez: 'sistema', href: '#/sistema', t: 'Stato del sistema', ic: IC.gear }, { sez: 'registro', href: '#/registro', t: 'Registro attività', ic: IC.lavori }, { sez: 'privacy', href: '#/privacy', t: 'Privacy e consensi', ic: IC.shield }] },
   ];
 
   // "Adriano Lemmi" + numero → "Adriano Lemmi n. 812" (senza duplicare se il numero è già nel nome).
