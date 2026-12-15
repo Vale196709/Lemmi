@@ -1190,3 +1190,9 @@ details.menu-az .menu-pop button.pericolo { color: var(--bad); }
   .card { box-shadow: none !important; }
   table { break-inside: auto; } tr { break-inside: avoid; }
 }
+
+/* Calendario (elenco): più margine sui computer con caratteri più larghi, così la tabella resta nel riquadro */
+.tab-cal th, .tab-cal td { padding-left: 8px; padding-right: 8px; }
+.tab-cal .cal-det-td { min-width: 140px; max-width: 280px; }
+.tab-cal .cal-az { gap: 3px; }
+.tab-cal .cal-az .btn { min-width: 32px; padding-left: 8px; padding-right: 8px; }
