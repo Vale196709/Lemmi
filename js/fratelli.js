@@ -40,12 +40,12 @@
       .select('id,cognome,nome,matricola,stato,grado_attuale,carica_attuale,citta,email,cellulare').order('cognome').order('nome'));
     const stati = Array.from(new Set(lista.righe.map((x) => x.stato).filter(Boolean))).sort();
     v.innerHTML = `
-      <div class="page-head"><div><h1>Fratelli</h1><p>Anagrafica della Loggia · clicca su un nome per aprire la scheda</p></div>${canEdit() ? `<div class="right actions"><button class="btn gold" id="f-nuovo">${IC.plus} Nuovo Fratello</button></div>` : ''}</div>
+      <div class="page-head"><div><h1>Fratelli</h1><p>Anagrafica della Loggia · clicca su una riga per aprire la scheda</p></div>${canEdit() ? `<div class="right actions"><button class="btn gold" id="f-nuovo">${IC.plus} Nuovo Fratello</button></div>` : ''}</div>
       <div class="actions mb-14"><div class="searchbar">${IC.search}<input id="q" type="search" placeholder="Cerca per cognome, nome, matricola o città…" value="${esc(lista.q)}"></div>
         <select id="f-stato" class="w-auto"><option value="">Tutti gli stati</option>${P.opzioni(stati.map((s) => ({ v: s, t: cap(s) })), lista.stato)}</select>
         <select id="f-grado" class="w-auto"><option value="">Tutti i gradi</option>${P.opzioni(GRADI.map((g) => ({ v: g, t: cap(g) })), lista.grado)}</select>
         <span class="muted" id="conta"></span></div>
-      <div class="table-wrap"><table><thead><tr>${COLONNE.map((c) => `<th class="sort" data-col="${c.id}"${c.id === 'nominativo' ? ' data-card-title' : ''} role="button" tabindex="0" title="Clicca per ordinare">${c.t} <span class="arr"></span></th>`).join('')}</tr></thead><tbody id="righe"></tbody></table></div>`;
+      <div class="table-wrap tw-fratelli"><table class="tab-fratelli"><thead><tr>${COLONNE.map((c) => `<th class="sort" data-col="${c.id}"${c.id === 'nominativo' ? ' data-card-title' : ''} role="button" tabindex="0" title="Clicca per ordinare">${c.t} <span class="arr"></span></th>`).join('')}</tr></thead><tbody id="righe"></tbody></table></div>`;
     const disegna = () => {
       const q = lista.q.trim().toLowerCase();
       const f = ordina(lista.righe.filter((x) => (!q || [x.cognome, x.nome, x.matricola, x.citta].join(' ').toLowerCase().includes(q))
@@ -56,7 +56,7 @@
         $('.arr', th).textContent = attiva ? (lista.sort.dir === 1 ? '▲' : '▼') : '';
         th.setAttribute('aria-sort', attiva ? (lista.sort.dir === 1 ? 'ascending' : 'descending') : 'none');
       });
-      $('#righe').innerHTML = f.length ? f.map((x) => `<tr><td>${esc(x.matricola) || '—'}</td>
+      $('#righe').innerHTML = f.length ? f.map((x) => `<tr class="click" data-go="#/fratelli/${esc(x.id)}" title="Apri la scheda di ${esc(x.cognome)} ${esc(x.nome)}"><td>${esc(x.matricola) || '—'}</td>
         <td><a class="nome" href="#/fratelli/${esc(x.id)}">${esc(x.cognome)} ${esc(x.nome)}</a></td>
         <td>${L.badgeStato(x.stato)}</td>
         <td>${L.badgeGrado(x.grado_attuale)}</td><td>${esc(x.carica_attuale) || '—'}</td><td>${esc(x.citta) || '—'}</td>
@@ -66,6 +66,11 @@
     $$('th.sort', v).forEach((th) => {
       th.addEventListener('click', () => ordinaPer(th.dataset.col));
       th.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ordinaPer(th.dataset.col); } });
+    });
+    // tutta la riga apre la scheda (il nome resta un collegamento, anche per la tastiera)
+    $('#righe').addEventListener('click', (e) => {
+      const tr = e.target.closest('tr[data-go]');
+      if (tr && !e.target.closest('a, button, input, select')) location.hash = tr.dataset.go;
     });
     $('#q').addEventListener('input', (e) => { lista.q = e.target.value; disegna(); });
     if ($('#f-nuovo')) $('#f-nuovo').onclick = () => apriNuovo();

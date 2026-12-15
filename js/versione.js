@@ -1,9 +1,10 @@
 /* Lemmi - versione dell'app. DA AGGIORNARE a ogni aggiornamento: numero, data e una riga in "storia".
  * Compare in fondo al menu laterale (per tutti) e in Info di sistema > Stato del sistema (amministratore). */
 window.LEMMI_VERSIONE = {
-  numero: '0.92.2',
+  numero: '0.92.3',
   data: '2026-12-15',               // data dell'ultimo aggiornamento (aaaa-mm-gg)
   storia: [
+    { n: '0.92.3', data: '2026-12-15', t: 'Fratelli sul computer: righe più basse, tutta la riga apre la scheda, intestazione della tabella sempre visibile scorrendo' },
     { n: '0.92.2', data: '2026-12-15', t: 'Utenti del sistema più compatti: una riga per utente, azioni a icone (disattiva/riattiva, password, elimina) con descrizione al passaggio del mouse, spiegazioni e ultime operazioni a scomparsa' },
     { n: '0.92.1', data: '2026-12-15', t: 'Menu laterale in blu più tenue (al posto dell’avorio), più leggero del blu notte di prima; nella modalità scura resta scuro' },
     { n: '0.92.0', data: '2026-12-15', t: 'Manutenzione e grafica. Pulizia automatica ogni notte dei registri più vecchi di 12 mesi (come da liberatoria); «segnale di vita» da GitHub ogni 3 giorni perché Supabase non sospenda il progetto; le copie di sicurezza scaricate si registrano per tutti i dispositivi, con avviso nel Cruscotto dell’amministratore dopo 30 giorni. Ricevute di lettura abbinate ai Fratelli nei registri di convocazioni e comunicazioni («letta da N su M»). Calendario con vista a griglia del mese (Elenco/Mese). Stampe con intestazione, sigillo e numeri di pagina. Sagome di caricamento e pulsanti negli elenchi vuoti. Menu laterale chiaro (avorio e oro). Script SQL 66' },
