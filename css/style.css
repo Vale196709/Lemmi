@@ -1196,3 +1196,29 @@ details.menu-az .menu-pop button.pericolo { color: var(--bad); }
 .tab-cal .cal-det-td { min-width: 140px; max-width: 280px; }
 .tab-cal .cal-az { gap: 3px; }
 .tab-cal .cal-az .btn { min-width: 32px; padding-left: 8px; padding-right: 8px; }
+
+/* Utenti del sistema (v0.92.2): righe compatte su una sola linea, così se ne vedono di più */
+.tab-utenti th, .tab-utenti td { padding: 6px 10px; }
+.tab-utenti th:nth-child(1) { width: 30%; } .tab-utenti th:nth-child(2) { width: 17%; }
+.tab-utenti th:nth-child(3) { width: 21%; } .tab-utenti th:nth-child(4) { width: 19%; } .tab-utenti th:nth-child(5) { width: 130px; }
+.tab-utenti select { padding: 5px 8px; }
+.tab-utenti .u-nome { font-weight: 700; line-height: 1.25; }
+.tab-utenti .u-mail { line-height: 1.25; }
+.tab-utenti .u-acc { white-space: nowrap; margin-bottom: 1px; }
+.tab-utenti td[data-label="Ultimo accesso"] .badge { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; display: inline-block; vertical-align: top; font-size: .68rem; padding: 1px 8px; }
+.tab-utenti .u-azioni { flex-wrap: nowrap; gap: 4px; }
+.tab-utenti .u-ic { width: 34px; height: 32px; padding: 0; min-width: 0; }
+.tab-utenti .u-ic svg { width: 16px; height: 16px; }
+.u-nota summary { cursor: pointer; }
+.u-nota svg { width: 14px; height: 14px; vertical-align: -2px; }
+#u-registro > summary { cursor: pointer; list-style: none; }
+#u-registro > summary::-webkit-details-marker { display: none; }
+#u-registro > summary h2 { display: inline-flex; align-items: center; gap: 8px; }
+#u-registro > summary h2::after { content: ''; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s; opacity: .6; }
+#u-registro[open] > summary h2::after { transform: rotate(45deg); }
+#u-registro[open] > summary { margin-bottom: 10px; }
+@media (max-width: 880px) {
+  .tab-utenti td { padding: 3px 12px; }
+  .tab-utenti tr { padding: 8px 4px; }
+  .tab-utenti .u-ic { width: 40px; height: 36px; }
+}

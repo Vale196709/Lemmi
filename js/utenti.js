@@ -21,6 +21,14 @@
   const GIORNI_INATTIVO = 90;
   const giorniDa = (iso) => (iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : null);
   const inattivo = (r) => { const g = giorniDa(r.ultimo_accesso); return g === null || g > GIORNI_INATTIVO; };
+  // icone delle azioni di riga (pulsanti compatti, con descrizione al passaggio del mouse)
+  const ico = (d) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const IC_U = {
+    disattiva: ico('<path d="M12 3v9"/><path d="M6.4 6.4a8 8 0 1 0 11.2 0"/>'),
+    riattiva: ico('<path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v4h4"/>'),
+    password: ico('<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9"/><path d="M17 6l3 3"/>'),
+    elimina: ico('<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/>'),
+  };
   const etichettaInattivo = (r) => {
     const g = giorniDa(r.ultimo_accesso);
     if (g === null) return 'mai entrato';
@@ -118,7 +126,7 @@
         </form>
         <div id="nu-esito"></div>
       </div>
-      <div class="actions mb-10">${Object.keys(PROFILI).filter((k) => conta[k]).map((k) => `<span class="badge ${BADGE[k]}">${esc(PROFILI_BREVI[k])}: ${conta[k]}</span>`).join('')}
+      <div class="actions u-conteggi mb-10">${Object.keys(PROFILI).filter((k) => conta[k]).map((k) => `<span class="badge ${BADGE[k]}">${esc(PROFILI_BREVI[k])}: ${conta[k]}</span>`).join('')}
         ${righe.filter((r) => !r.disattivato && inattivo(r)).length ? `<span class="badge warn">${righe.filter((r) => !r.disattivato && inattivo(r)).length} senza accessi da oltre ${GIORNI_INATTIVO} giorni</span>` : ''}
         ${righe.filter((r) => r.disattivato).length ? `<span class="badge bad">${righe.filter((r) => r.disattivato).length} disattivati</span>` : ''}
         <span class="muted">${righe.length} ${righe.length === 1 ? 'utente configurato' : 'utenti configurati'}</span></div>
@@ -139,23 +147,23 @@
           <td data-label="Utente"><div class="u-nome">${esc(nomeC || r.nome_visualizzato || '—')}${r.grado ? ' ' + L.badgeGrado(r.grado) : ''}</div>
             <div class="u-mail">${esc(r.email || '—')}</div></td>
           <td data-label="Profilo" data-sort="${esc(r.ruolo || '')}">${io
-            ? `<span class="badge ${BADGE[r.ruolo] || 'gray'}">${esc(PROFILI[r.ruolo] || r.ruolo || '—')}</span><div class="hint">il tuo profilo</div>`
+            ? `<span class="badge ${BADGE[r.ruolo] || 'gray'}" title="Il tuo profilo: non si cambia da qui">${esc(PROFILI_BREVI[r.ruolo] || r.ruolo || '—')}</span> <span class="hint">(tu)</span>`
             : `<select class="sel-ruolo" ${dati} data-prima="${esc(r.ruolo || '')}" aria-label="Profilo di ${esc(r.email || '')}">
                 ${!PROFILI[r.ruolo] ? `<option value="" selected>${esc(r.ruolo || '— nessuno —')}</option>` : ''}
                 ${Object.keys(PROFILI).map((k) => `<option value="${k}" ${k === r.ruolo ? 'selected' : ''}>${esc(PROFILI_BREVI[k])}</option>`).join('')}</select>`}</td>
-          <td data-label="Fratello collegato" data-sort="${esc(r.cognome || '')}"><select class="sel-fr" data-u="${esc(r.user_id)}" aria-label="Fratello collegato a ${esc(r.email || '')}">
+          <td data-label="Fratello collegato" data-sort="${esc(r.cognome || '')}"><select class="sel-fr" data-u="${esc(r.user_id)}" aria-label="Fratello collegato a ${esc(r.email || '')}"${r.collegamento === 'e-mail' ? ' title="Collegato in automatico: l’e-mail è la stessa dell’anagrafica"' : ''}>
             <option value="">— nessuno —</option>
             ${fratelli.map((f) => `<option value="${esc(f.id)}" ${String(f.id) === String(r.fratello_id) ? 'selected' : ''}>${esc(f.cognome)} ${esc(f.nome)}</option>`).join('')}</select>
-            ${r.collegamento === 'e-mail' ? '<div class="hint">riconosciuto dall’e-mail</div>' : ''}</td>
-          <td data-label="Ultimo accesso" data-sort="${esc(r.ultimo_accesso || '')}"><div class="u-acc">${esc(dataOra(r.ultimo_accesso))}</div>${r.disattivato ? '<span class="badge bad">Disattivato</span>' : inattivo(r) && !io ? `<span class="badge warn">${esc(etichettaInattivo(r))}</span>` : ''}</td>
+</td>
+          <td data-label="Ultimo accesso" data-sort="${esc(r.ultimo_accesso || '')}"><div class="u-acc">${esc(dataOra(r.ultimo_accesso))}</div>${r.disattivato ? '<span class="badge bad">Disattivato</span>' : inattivo(r) && !io ? `<span class="badge warn" title="${esc(etichettaInattivo(r))}">${esc(etichettaInattivo(r))}</span>` : ''}</td>
           <td data-label="Azioni">${io ? '<span class="hint">—</span>'
-            : `<div class="u-azioni"><button class="btn ghost small btn-gu" type="button" data-az="${r.disattivato ? 'riattiva' : 'disattiva'}" ${dati}>${r.disattivato ? 'Riattiva' : 'Disattiva'}</button>
-              <button class="btn ghost small btn-pw" type="button" ${dati}>Password</button>
-              <button class="btn ghost small btn-gu u-del" type="button" data-az="elimina" ${dati} aria-label="Elimina l’utente ${esc(r.email || '')}">Elimina</button></div>`}</td></tr>`;
+            : `<div class="u-azioni"><button class="btn ghost small btn-gu u-ic" type="button" data-az="${r.disattivato ? 'riattiva' : 'disattiva'}" ${dati} title="${r.disattivato ? 'Riattiva l’accesso' : 'Disattiva l’accesso (si può riattivare)'}" aria-label="${r.disattivato ? 'Riattiva' : 'Disattiva'} ${esc(r.email || '')}">${r.disattivato ? IC_U.riattiva : IC_U.disattiva}</button>
+              <button class="btn ghost small btn-pw u-ic" type="button" ${dati} title="Reimposta la password" aria-label="Reimposta la password di ${esc(r.email || '')}">${IC_U.password}</button>
+              <button class="btn ghost small btn-gu u-del u-ic" type="button" data-az="elimina" ${dati} title="Elimina l’utente" aria-label="Elimina l’utente ${esc(r.email || '')}">${IC_U.elimina}</button></div>`}</td></tr>`;
         }).join('') : '<tr><td colspan="5"><div class="empty"><div>Nessun utente configurato.</div></div></td></tr>'}</tbody></table></div>
-      <div class="hint mt-12">Nome, cognome e grado vengono dall’anagrafica dei Fratelli: il collegamento avviene dall’e-mail (se è la stessa dell’anagrafica) oppure scegliendo il Fratello dall’elenco. Gli utenti si creano da qui con «Nuovo utente»; con «Disattiva» si sospende l’accesso (si può riattivare), con «Elimina» lo si toglie per sempre (il Fratello resta comunque in anagrafica). Il profilo si cambia dal menu della colonna «Profilo» (non si può cambiare il proprio, per non restare senza amministratore).</div>`;
+      <details class="hint mt-12 u-nota"><summary>Come funziona · legenda dei pulsanti</summary><p class="mt-6">Nome, cognome e grado vengono dall’anagrafica dei Fratelli: il collegamento avviene dall’e-mail (se è la stessa dell’anagrafica) oppure scegliendo il Fratello dall’elenco. Gli utenti si creano da qui con «Nuovo utente»; con «Disattiva» si sospende l’accesso (si può riattivare), con «Elimina» lo si toglie per sempre (il Fratello resta comunque in anagrafica). Il profilo si cambia dal menu della colonna «Profilo» (non si può cambiare il proprio, per non restare senza amministratore).</p><p class="mt-6"><b>Pulsanti di ogni riga:</b> ${IC_U.disattiva} disattiva (o ${IC_U.riattiva} riattiva) l’accesso · ${IC_U.password} reimposta la password · ${IC_U.elimina} elimina l’utente (il Fratello resta in anagrafica). Passando sopra un pulsante compare la sua descrizione.</p></details>`;
 
-    v.insertAdjacentHTML('beforeend', '<div class="card mt-18" id="u-registro"><h2>Ultime operazioni sugli utenti</h2>' + L.attesa() + '</div>');
+    v.insertAdjacentHTML('beforeend', '<details class="card mt-18" id="u-registro"><summary><h2>Ultime operazioni sugli utenti</h2></summary>' + L.attesa() + '</details>');
     (async () => {
       const box = $('#u-registro', v);
       let op = [];
@@ -168,8 +176,8 @@
         return `<b>Profilo ${esc(o.operazione)}</b>${(d.nome_visualizzato || p.nome_visualizzato) ? ' · ' + esc(d.nome_visualizzato || p.nome_visualizzato) : ''}`;
       };
       if (!box) return;
-      if (op === null) { box.querySelector('.empty').innerHTML = '<div>Registro non disponibile.</div>'; return; }
-      box.innerHTML = `<h2>Ultime operazioni sugli utenti</h2>${op.length ? `<ul class="dg-cron">${op.map((o) => `<li><span class="dg-data">${esc(dataOra(o.quando))}</span><div>${descr(o)}<div class="muted">da ${esc(o.utente_email || '—')}</div></div><span></span></li>`).join('')}</ul>` : '<div class="muted">Nessuna operazione registrata.</div>'}
+      if (op === null) { box.innerHTML = '<summary><h2>Ultime operazioni sugli utenti</h2></summary><div class="empty"><div>Registro non disponibile.</div></div>'; return; }
+      box.innerHTML = `<summary><h2>Ultime operazioni sugli utenti${op.length ? ' <small>' + op.length + '</small>' : ''}</h2></summary>${op.length ? `<ul class="dg-cron">${op.map((o) => `<li><span class="dg-data">${esc(dataOra(o.quando))}</span><div>${descr(o)}<div class="muted">da ${esc(o.utente_email || '—')}</div></div><span></span></li>`).join('')}</ul>` : '<div class="muted">Nessuna operazione registrata.</div>'}
         <div class="hint mt-8">L’elenco completo è in <a href="#/registro">Registro attività</a>. Le password non vengono mai registrate.</div>`;
     })();
 
