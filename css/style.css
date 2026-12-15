@@ -1056,16 +1056,16 @@ details.menu-az .menu-pop button.pericolo { color: var(--bad); }
 }
 
 /* =====================================================================
-   v0.92.0 — menu laterale chiaro, calendario a griglia, attese, stati vuoti,
+   v0.92.0 — menu laterale blu tenue, calendario a griglia, attese, stati vuoti,
    ricevute di lettura, stampe uniformi
    ===================================================================== */
 
-/* ---------- Menu laterale chiaro (avorio con accenti oro); nella modalità scura resta scuro ---------- */
+/* ---------- Menu laterale: blu più tenue del blu notte di prima (scelto nella v0.92.1); nella modalità scura resta scuro ---------- */
 .side {
-  --sb-bg1: #fdfcf8; --sb-bg2: #f3efe4; --sb-forte: #13204a; --sb-tenue: #6b7592; --sb-bordo: #e6e0d0;
-  --side-ink: #3a4563; --side-ink-2: #2a3452;
-  --side-soft: rgba(15, 27, 61, .045); --side-hover: rgba(15, 27, 61, .06); --side-line: rgba(15, 27, 61, .15);
-  --side-on: rgba(201, 162, 75, .22); --sb-on-ink: #4f3a08;
+  --sb-bg1: #34497a; --sb-bg2: #2b3e6a; --sb-forte: #fff; --sb-tenue: #b7c4e6; --sb-bordo: #2b3e6a;
+  --side-ink: #dde4f7; --side-ink-2: #eef2fc;
+  --side-soft: rgba(255, 255, 255, .08); --side-hover: rgba(255, 255, 255, .1); --side-line: rgba(255, 255, 255, .22);
+  --side-on: rgba(255, 255, 255, .14); --sb-on-ink: #fff;
   background: linear-gradient(180deg, var(--sb-bg1) 0%, var(--sb-bg2) 100%);
   border-right: 1px solid var(--sb-bordo);
 }
@@ -1097,7 +1097,7 @@ details.menu-az .menu-pop button.pericolo { color: var(--bad); }
 .side .tema-sw button[aria-pressed="true"], .side .testo-sw button[aria-pressed="true"] { background: var(--side-on); color: var(--sb-on-ink); }
 @media (max-width: 880px) {
   .side { border-right: 0; border-bottom: 1px solid var(--sb-bordo); }
-  .side .nav { background: var(--sb-bg1); border-top: 1px solid var(--sb-bordo); box-shadow: 0 -6px 20px rgba(15, 27, 61, .08); }
+  .side .nav { background: var(--sb-bg2); border-top: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 -6px 20px rgba(15, 27, 61, .18); }
   .side .nav a.prim.active, .side .nav .nav-altro.active { color: var(--sb-on-ink); }
   .side .nav .nav-altro[aria-expanded="true"] { background: var(--side-hover); color: var(--sb-forte); }
   /* «Fratelli» nella barra in basso: stessa misura delle altre voci (prima ereditava quella dei sottomenu) */

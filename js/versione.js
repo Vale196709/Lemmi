@@ -1,9 +1,10 @@
 /* Lemmi - versione dell'app. DA AGGIORNARE a ogni aggiornamento: numero, data e una riga in "storia".
  * Compare in fondo al menu laterale (per tutti) e in Info di sistema > Stato del sistema (amministratore). */
 window.LEMMI_VERSIONE = {
-  numero: '0.92.0',
+  numero: '0.92.1',
   data: '2026-12-15',               // data dell'ultimo aggiornamento (aaaa-mm-gg)
   storia: [
+    { n: '0.92.1', data: '2026-12-15', t: 'Menu laterale in blu più tenue (al posto dell’avorio), più leggero del blu notte di prima; nella modalità scura resta scuro' },
     { n: '0.92.0', data: '2026-12-15', t: 'Manutenzione e grafica. Pulizia automatica ogni notte dei registri più vecchi di 12 mesi (come da liberatoria); «segnale di vita» da GitHub ogni 3 giorni perché Supabase non sospenda il progetto; le copie di sicurezza scaricate si registrano per tutti i dispositivi, con avviso nel Cruscotto dell’amministratore dopo 30 giorni. Ricevute di lettura abbinate ai Fratelli nei registri di convocazioni e comunicazioni («letta da N su M»). Calendario con vista a griglia del mese (Elenco/Mese). Stampe con intestazione, sigillo e numeri di pagina. Sagome di caricamento e pulsanti negli elenchi vuoti. Menu laterale chiaro (avorio e oro). Script SQL 66' },
     { n: '0.91.0', data: '2026-12-15', t: 'Liberatoria al primo accesso: prima di entrare ogni utente legge le condizioni d’uso, l’impegno di riservatezza e l’informativa privacy e le accetta con due caselle obbligatorie (A e B) e due consensi facoltativi (foto, recapiti visibili ai Fratelli); accettazione registrata con data, ora, versione e impronta del testo. Dopo l’accettazione la schermata non compare più: il testo si rilegge e si stampa a richiesta da Info di sistema › Privacy e consensi, dove si cambiano i consensi; l’amministratore vede chi ha accettato. Script SQL 65' },
     { n: '0.90.0', data: '2026-12-11', t: 'Nuova voce Segreteria › Posta in arrivo: la casella della Loggia letta dentro l’app in sola lettura (cartelle con i non letti, messaggi dal più recente, ricerca, solo non letti, testo e allegati, ricevute di lettura riconosciute). Nella casella non cambia nulla. Funzione leggi-posta da pubblicare su Supabase, nessuno script SQL' },
