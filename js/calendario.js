@@ -19,7 +19,9 @@
   const MESI = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
   const GIORNI = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
 
-  const st = { righe: [], lavori: {}, agape: {}, anno: new Date().getFullYear(), tipo: '', nascondiAnnullate: false };
+  const VISTA_KEY = 'lemmi_calendario_vista';
+  const vistaSalvata = () => { try { return localStorage.getItem(VISTA_KEY) === 'mese' ? 'mese' : 'elenco'; } catch (_) { return 'elenco'; } };
+  const st = { righe: [], lavori: {}, agape: {}, anno: new Date().getFullYear(), tipo: '', nascondiAnnullate: false, vista: vistaSalvata(), mese: new Date().getMonth() };
 
   const giornoSettimana = (iso) => { const [a, m, g] = iso.split('-').map(Number); return GIORNI[new Date(Date.UTC(a, m - 1, g)).getUTCDay()]; };
   const hhmm = (t) => (t ? String(t).slice(0, 5) : '');
@@ -261,6 +263,9 @@
         <label class="lbl" for="c-tipo">Tipo</label>
         <select id="c-tipo" class="w-auto">${opzioni(TIPI, st.tipo, 'Tutti')}</select>
         <label class="chk-riga"><input type="checkbox" id="c-ann" ${st.nascondiAnnullate ? 'checked' : ''}> Nascondi annullate</label>
+        <div class="seg-switch" role="group" aria-label="Vista del calendario">
+          <button type="button" class="${st.vista === 'elenco' ? 'on' : ''}" data-vista="elenco" aria-pressed="${st.vista === 'elenco'}">Elenco</button>
+          <button type="button" class="${st.vista === 'mese' ? 'on' : ''}" data-vista="mese" aria-pressed="${st.vista === 'mese'}">Mese</button></div>
         <span class="muted" id="c-conta"></span></div>
       <div id="c-pross"></div>
       <div id="c-corpo"></div>`;
@@ -269,6 +274,12 @@
     $('#c-tipo').addEventListener('change', (e) => { st.tipo = e.target.value; disegna(); });
     $('#c-ann').addEventListener('change', (e) => { st.nascondiAnnullate = e.target.checked; disegna(); });
     if (puoScrivere()) { $('#c-new').onclick = () => apriTornata(null); $('#c-gen').onclick = apriGenera; }
+    $$('[data-vista]', v).forEach((b) => b.addEventListener('click', () => {
+      st.vista = b.dataset.vista;
+      try { localStorage.setItem(VISTA_KEY, st.vista); } catch (_) { /* resta per questa volta */ }
+      $$('[data-vista]', v).forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+      disegna();
+    }));
 
     let scorri = true;   // all'apertura la pagina va da sola alla prossima tornata
     function disegna() {
@@ -281,8 +292,9 @@
       $('#c-conta').textContent = lista.length + (lista.length === 1 ? ' tornata' : ' tornate');
       const c = $('#c-corpo');
       const FE = Object.assign({}, festivita(st.anno - 1), festivita(st.anno), festivita(st.anno + 1));
+      if (st.vista === 'mese') { disegnaMese(c, lista, FE, oggiIso, pross); return; }
       if (!lista.length) {
-        c.innerHTML = `<div class="card empty">${IC.inbox}<div>Nessuna tornata in calendario per il ${st.anno}.${puoScrivere() ? ' Usa “Genera calendario” per creare i rituali e le conferenze.' : ''}</div></div>`;
+        c.innerHTML = `<div class="card empty">${IC.inbox}<div>Nessuna tornata in calendario per il ${st.anno}.${puoScrivere() ? ' Usa “Genera calendario” per creare i rituali e le conferenze.' + L.azioneVuoto('#c-gen', 'Genera calendario') : ''}</div></div>`;
         return;
       }
       const IC_MATITA = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>';
@@ -321,6 +333,69 @@
         if (scorri) { scorri = false; setTimeout(vai, 60); }
       }
     }
+    // vista a griglia del mese: lunedì-domenica, tornate come etichette colorate per tipo, feste in rosso
+    function disegnaMese(c, lista, FE, oggiIso, pross) {
+      const a = st.anno, m = st.mese;
+      const primo = new Date(Date.UTC(a, m, 1)), giorni = new Date(Date.UTC(a, m + 1, 0)).getUTCDate();
+      const vuoti = (primo.getUTCDay() + 6) % 7;   // lunedì = 0
+      const perGiorno = {};
+      lista.forEach((t) => { if (t.data.slice(0, 7) === a + '-' + pad(m + 1)) (perGiorno[t.data] = perGiorno[t.data] || []).push(t); });
+      const delMese = Object.keys(perGiorno).sort().reduce((x, d) => x.concat(perGiorno[d].sort((p, q) => hhmm(p.ora).localeCompare(hhmm(q.ora)))), []);
+      const celle = [];
+      for (let i = 0; i < vuoti; i++) celle.push('<div class="cm-cella fuori" aria-hidden="true"></div>');
+      for (let g = 1; g <= giorni; g++) {
+        const iso = isoDi(a, m + 1, g), fe = FE[iso], ev = perGiorno[iso] || [];
+        const dow = (vuoti + g - 1) % 7;
+        celle.push(`<div class="cm-cella${iso === oggiIso ? ' oggi' : ''}${fe || dow === 6 ? ' festa' : ''}${puoScrivere() ? ' cm-nuova' : ''}" data-giorno="${iso}">
+          <div class="cm-num"><b>${g}</b>${fe ? `<span class="cm-festa" title="${esc(fe)}">${esc(fe)}</span>` : ''}</div>
+          ${ev.map((t) => `<button type="button" class="cm-ev t-${esc(t.tipo)}${t.stato === 'annullata' ? ' annullata' : ''}${pross && t.id === pross.id ? ' prossima' : ''}" data-ev="${esc(t.id)}"
+              title="${esc((TIPI[t.tipo] || '') + (t.grado && t.tipo !== 'informale' ? ' · ' + GRADI[t.grado] : '') + (hhmm(t.ora) ? ' · ore ' + hhmm(t.ora) : '') + ' · ' + (STATI[t.stato] || ''))}">
+              <span class="cm-ora">${esc(hhmm(t.ora))}</span> <span class="cm-tit">${esc(TIPI[t.tipo] || '')}${t.grado && t.tipo !== 'informale' ? ' · ' + esc(GRADI[t.grado].split(' ')[0]) : ''}</span></button>`).join('')}
+        </div>`);
+      }
+      while (celle.length % 7) celle.push('<div class="cm-cella fuori" aria-hidden="true"></div>');
+      c.innerHTML = `<div class="card cal-mese">
+        <div class="cm-testa">
+          <button class="btn ghost small" type="button" data-mese="-1" aria-label="Mese precedente">‹</button>
+          <h2 class="m-0">${MESI[m]} ${a}</h2>
+          <button class="btn ghost small" type="button" data-mese="1" aria-label="Mese successivo">›</button>
+          <button class="btn ghost small" type="button" data-mese="0">Oggi</button>
+        </div>
+        <div class="cm-griglia" role="grid">
+          ${['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'].map((d, i) => `<div class="cm-dow${i === 6 ? ' festa' : ''}" role="columnheader">${d}</div>`).join('')}
+          ${celle.join('')}
+        </div>
+        <div class="cm-legenda">${Object.keys(TIPI).map((k) => `<span><i class="cm-pallino t-${k}"></i>${esc(TIPI[k])}</span>`).join('')}<span><i class="cm-pallino festa"></i>Festa</span></div>
+      </div>
+      <div class="card mt-14 cm-elenco"><h2>Tornate di ${MESI[m].toLowerCase()}${delMese.length ? ` <small>${delMese.length}</small>` : ''}</h2>
+        ${delMese.length ? `<ul class="cm-lista">${delMese.map((t) => `<li class="${FE[t.data] ? 'festa' : ''}${t.stato === 'annullata' ? ' annullata' : ''}">
+            <button type="button" class="cm-li" data-ev="${esc(t.id)}"><i class="cm-pallino t-${esc(t.tipo)}"></i>
+              <b>${giornoSettimana(t.data)} ${fmtData(t.data)}</b><span>${[hhmm(t.ora) ? 'ore ' + esc(hhmm(t.ora)) : '', esc(TIPI[t.tipo]), t.grado && t.tipo !== 'informale' ? esc(GRADI[t.grado]) : ''].filter(Boolean).join(' · ')}</span>
+              ${FE[t.data] ? `<span class="badge bad">${esc(FE[t.data])}</span>` : ''} ${L.badgeStato(t.stato, STATI[t.stato])}</button></li>`).join('')}</ul>`
+          : `<div class="empty">${IC.inbox}<div>Nessuna tornata in questo mese.${puoScrivere() ? ' Tocca un giorno della griglia per aggiungerne una.' : ''}</div></div>`}
+      </div>`;
+      $$('[data-mese]', c).forEach((b) => b.addEventListener('click', () => {
+        const d = Number(b.dataset.mese);
+        let na = st.anno, nm = st.mese + d;
+        if (d === 0) { const o = new Date(); na = o.getFullYear(); nm = o.getMonth(); }
+        if (nm < 0) { nm = 11; na--; } else if (nm > 11) { nm = 0; na++; }
+        st.mese = nm;
+        if (na !== st.anno) { st.anno = na; L.route(); } else disegna();
+      }));
+      // clic su una tornata: chi può scrivere la modifica; gli altri vedono la riga nell'elenco del mese
+      $$('[data-ev]', c).forEach((b) => b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const t = st.righe.find((x) => x.id === b.dataset.ev);
+        if (!t) return;
+        if (puoScrivere()) apriTornata(t);
+        else { const be = document.querySelector('[data-vista="elenco"]'); if (be) be.click(); const r = document.getElementById('t-' + t.id); if (r && r.scrollIntoView) r.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      }));
+      if (puoScrivere()) $$('.cm-nuova', c).forEach((cella) => cella.addEventListener('click', () => {
+        apriTornata(null);
+        const f = document.getElementById('t-data'); if (f) f.value = isoToIt(cella.dataset.giorno);
+      }));
+    }
+
     disegna();
   };
 })();

@@ -1,0 +1,35 @@
+name: Segnale di vita a Supabase
+
+# Il piano gratuito di Supabase sospende un progetto che non riceve richieste per circa una settimana
+# (può capitare durante la pausa estiva dei lavori). Questa azione, gratuita, chiama ogni 3 giorni la funzione
+# segnale_vita() del database (script SQL 66): basta questo per tenere il progetto attivo.
+# Indirizzo e chiave pubblica si leggono da js/config.js (la stessa chiave che usa il sito: nessun segreto).
+# Nota: GitHub mette in pausa le azioni pianificate di un repository senza modifiche da 60 giorni e manda un'e-mail
+# al proprietario: in quel caso basta riattivarla con un clic da Actions › Segnale di vita › Enable workflow.
+on:
+  schedule:
+    - cron: '17 6 */3 * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/segnale-vita.yml'
+
+jobs:
+  segnale:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Chiama segnale_vita()
+        run: |
+          URL=$(grep -oE "SUPABASE_URL: *'[^']+'" js/config.js | sed -E "s/.*'([^']+)'/\1/")
+          KEY=$(grep -oE "SUPABASE_ANON_KEY: *'[^']+'" js/config.js | sed -E "s/.*'([^']+)'/\1/")
+          test -n "$URL" && test -n "$KEY" || { echo "Indirizzo o chiave non trovati in js/config.js"; exit 1; }
+          for i in 1 2 3; do
+            R=$(curl -s -m 30 -o /tmp/r.txt -w '%{http_code}' -X POST "$URL/rest/v1/rpc/segnale_vita" \
+              -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}')
+            echo "Tentativo $i: HTTP $R $(cat /tmp/r.txt)"
+            [ "$R" = "200" ] && exit 0
+            sleep 60
+          done
+          echo "Supabase non risponde: controlla che il progetto non sia sospeso (supabase.com › progetto Lemmi812)."
+          exit 1

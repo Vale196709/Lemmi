@@ -272,7 +272,7 @@
       $('#bi-conta').textContent = lista.length + (lista.length === 1 ? ' elemento' : ' elementi') + (lista.length ? ' · ' + kb(tot) : '');
       const c = $('#bi-corpo');
       if (!lista.length) {
-        c.innerHTML = `<div class="card empty">${IC.inbox}<div>${bi.righe.length ? 'Nessun risultato.' : 'La Biblioteca è ancora vuota.' + (puoGestire() ? ' Usa “Aggiungi” per caricare il primo file.' : '')}</div></div>`;
+        c.innerHTML = `<div class="card empty">${IC.inbox}<div>${bi.righe.length ? 'Nessun risultato.' : 'La Biblioteca è ancora vuota.' + (puoGestire() ? ' Usa “Aggiungi” per caricare il primo file.' + L.azioneVuoto('#bi-new', 'Aggiungi il primo file') : '')}</div></div>`;
         return;
       }
       const vis = vedeVisibilita();

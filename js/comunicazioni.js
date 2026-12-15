@@ -25,21 +25,23 @@
     el.innerHTML = `<ul class="cm-storico">${righe.map((r) => {
       const nomi = Array.isArray(r.elenco) ? r.elenco : [];
       const ko = nomi.filter((x) => x.esito === 'non_recapitata');
-      return `<li class="card"><details class="cv-reg"><summary><b>${esc(r.oggetto || '(senza oggetto)')}</b>
+      const ric = r.ricevuta && r.canale === 'email_app' ? ` data-ric-invio="${esc(r.id)}"` : '';
+      return `<li class="card"><details class="cv-reg"${ric}><summary><b>${esc(r.oggetto || '(senza oggetto)')}</b>${ric ? ' <span class="ric-conta" data-ric-conta></span>' : ''}
           <div class="muted t-small">${dataOra(r.inviato_il)} · ${esc(r.inviato_da_nome || '')} · ${r.destinatari || 0} Fratelli${r.non_recapitati ? ` · <span style="color:var(--bad)">${r.non_recapitati} non recapitati</span>` : ''}${r.ricevuta ? ' · ricevuta di lettura richiesta' : ''}</div></summary>
         ${r.testo ? `<div class="cm-testo mt-8">${esc(r.testo)}</div>` : ''}
         ${ko.length ? `<div class="notice mt-8"><b>Non recapitata a:</b> ${ko.map((x) => esc(x.nome + ' (' + x.email + ')')).join(', ')}</div>` : ''}
-        ${nomi.length ? `<p class="mt-8 m-b6"><b>Inviata a</b></p><ol class="cv-reg-lista">${nomi.map((x) => `<li class="${x.esito === 'non_recapitata' ? 'ko' : ''}">${esc(x.nome)} <span class="muted t-small">${esc(x.email)}${x.esito === 'non_recapitata' ? ' · non recapitata' : ''}</span></li>`).join('')}</ol>` : ''}
+        ${nomi.length ? `<p class="mt-8 m-b6"><b>Inviata a</b></p><ol class="cv-reg-lista">${nomi.map((x) => `<li class="${x.esito === 'non_recapitata' ? 'ko' : ''}" data-email="${esc(String(x.email || '').toLowerCase())}">${esc(x.nome)} <span class="muted t-small">${esc(x.email)}${x.esito === 'non_recapitata' ? ' · non recapitata' : ''}</span></li>`).join('')}</ol>` : ''}
       </details></li>`;
     }).join('')}</ul>`;
+    if (L.ricevute) L.ricevute.decora(el);
   }
 
   L.viste.comunicazioni = async function (v) {
     if (!L.posta || !L.posta.puo()) { v.innerHTML = '<div class="notice">Sezione riservata ad amministratore, Venerabile e Segretario.</div>'; return; }
     v.innerHTML = `<div class="page-head"><div><h1>Comunicazioni</h1><p>E-mail ai Fratelli dalla casella della Loggia, con il sigillo in fondo · le convocazioni delle tornate si inviano dal Calendario</p></div></div>
-      <div class="card" id="cm-form"><div class="muted">Preparo i destinatari…</div></div>
+      <div class="card" id="cm-form">${L.attesa('Preparo i destinatari')}</div>
       <h2 class="mt-14">Comunicazioni inviate</h2>
-      <div id="cm-storico" class="mt-8"><div class="muted">Caricamento…</div></div>`;
+      <div id="cm-storico" class="mt-8">${L.attesa()}</div>`;
 
     let d, righe, firma;
     try { [d, righe, firma] = await Promise.all([L.posta.destinatari(), storico(), L.posta.firmaSegretario()]); }

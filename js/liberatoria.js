@@ -151,8 +151,8 @@
       <p>A) condizioni d’uso: ${sp(acc.condizioni)} · B) approvazione specifica punti 3 e 5: ${sp(acc.manleva)} · C) foto: ${sp(acc.consenso_foto)} · D) recapiti visibili ai Fratelli: ${sp(acc.consenso_recapiti)}${acc.consensi_aggiornati_il ? ' (consensi C e D aggiornati il ' + fmtData(acc.consensi_aggiornati_il) + ')' : ''}</p>
       <p style="font-size:9pt;color:#555">Impronta SHA-256 del testo: ${esc(acc.hash_testo)}</p>` : `<hr>${CASELLE.map((c) => `<p>☐ <b>${c.l}</b> ${esc(c.t)}</p>`).join('')}`;
     w.document.write(`<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><title>Liberatoria – Adriano Lemmi n. 812</title>
-      <style>body{font:11pt/1.5 Georgia,serif;max-width:720px;margin:30px auto;padding:0 20px;color:#111}h1{font-size:14pt;text-align:center}h2{font-size:12pt;margin-top:28px}p{margin:0 0 9px;text-align:justify}</style></head><body>
-      <h1>${esc(TITOLO.toUpperCase())}</h1><p style="text-align:center">Versione ${esc(VERSIONE)} del ${fmtData(DATA_VERSIONE)}</p>
+      <style>body{font:11pt/1.5 Georgia,serif;max-width:720px;margin:30px auto;padding:0 20px;color:#111}h1{font-size:14pt;text-align:center}h2{font-size:12pt;margin-top:28px}p{margin:0 0 9px;text-align:justify}${L.stampaCss ? L.stampaCss() : ''}</style></head><body>
+      ${L.stampaTesta ? L.stampaTesta('Liberatoria e informativa privacy') : ''}<h1>${esc(TITOLO.toUpperCase())}</h1><p style="text-align:center">Versione ${esc(VERSIONE)} del ${fmtData(DATA_VERSIONE)}</p>
       ${paragrafiHtml(TESTO, nomeUtente())}${reg}<h2>Informativa privacy dell’App</h2>${paragrafiHtml(INFORMATIVA)}
       <script>window.onload=function(){window.print();}<\/script></body></html>`);
     w.document.close();

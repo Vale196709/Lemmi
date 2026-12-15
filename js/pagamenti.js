@@ -441,7 +441,7 @@
         body{font:13px/1.4 system-ui,sans-serif;color:#1b2440;margin:24px} h1{font-size:20px;margin:0 0 4px} h2{font-size:16px;margin:18px 0 6px;border-bottom:1px solid #ccd;padding-bottom:4px} h2 small{font-weight:400;color:#5f6b87;font-size:12px}
         h3{font-size:13px;margin:10px 0 4px;color:#46526f} table{width:100%;border-collapse:collapse;margin-bottom:6px} th,td{text-align:left;padding:4px 6px;border-bottom:1px solid #e2e7f1;vertical-align:top} th{font-size:11px;color:#5f6b87;text-transform:uppercase}
         .num{text-align:right;white-space:nowrap} .hint{color:#5f6b87;font-size:12px} .badge{font-size:11px;border:1px solid #ccd;border-radius:8px;padding:0 5px} .tot{display:flex;gap:24px;margin:10px 0}
-      </style></head><body><h1>Situazione economica · ${esc(nome)}</h1><div class="hint">Adriano Lemmi n. 812 · stampata il ${fmtData(oggi())}</div>
+      ${L.stampaCss ? L.stampaCss() : ''}</style></head><body>${L.stampaTesta ? L.stampaTesta('Situazione economica') : ''}<h1>Situazione economica · ${esc(nome)}</h1>
         <div class="tot"><div>Dovuto <b>${eur(tot.dov)}</b></div><div>Versato <b>${eur(tot.ver)}</b></div><div>Residuo <b>${eur(tot.res)}</b></div><div>Già scaduto <b>${eur(tot.scad)}</b></div></div>
         ${visibili}<script>window.onload=function(){window.print()}<\/script></body></html>`);
       w.document.close();

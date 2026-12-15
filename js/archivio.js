@@ -72,7 +72,7 @@
         <td>${r.stato === 'in_archivio' ? '—' : `${esc(r.destinatario || '')}<div class="muted">dal ${esc(fmtData(r.data_uscita))}${r.stato === 'trasmesso' ? (r.copia_in_cartellina ? ' · copia in cartellina' : ' · manca la copia in cartellina') : ''}</div>`}</td>
         <td>${r.rientro_previsto ? esc(fmtData(r.rientro_previsto)) : '—'}</td>
         <td>${r.scansionato ? 'Sì' : 'No'}</td></tr>`).join('')}</tbody></table></div>`
-      : `<div class="empty">${IC().inbox || ''}<div>${st.righe.length ? 'Nessun risultato.' : 'Nessun originale registrato.' + (scrive() ? ' Con «Nuovo originale» puoi cominciare.' : '')}</div></div>`;
+      : `<div class="empty">${IC().inbox || ''}<div>${st.righe.length ? 'Nessun risultato.' : 'Nessun originale registrato.' + (scrive() ? ' Con «Nuovo originale» puoi cominciare.' + L.azioneVuoto('#ar-nuovo', 'Nuovo originale') : '')}</div></div>`;
     $$('tr[data-id]', v).forEach((tr) => tr.addEventListener('click', () => dettaglio(tr.dataset.id)));
   }
 
@@ -234,7 +234,7 @@
       <div class="actions mb-14"><div class="searchbar">${IC().search || ''}<input id="ar-q" type="search" placeholder="Cerca documento, persona, destinatario…"></div>
         <select id="ar-cart" class="w-auto"><option value="">Tutte le cartelline</option>${Object.keys(CART).map((k) => `<option value="${k}">${esc(nomeCart(k))}</option>`).join('')}</select>
         <select id="ar-stato" class="w-auto"><option value="">Tutti gli stati</option><option value="in_archivio">In archivio</option><option value="fuori">Fuori sede</option></select></div>
-      <div id="ar-lista"><div class="empty">Caricamento…</div></div>`;
+      <div id="ar-lista">${L.attesa()}</div>`;
     $('#ar-q', v).addEventListener('input', (e) => { st.q = e.target.value; disegna(); });
     $('#ar-cart', v).addEventListener('change', (e) => { st.cart = e.target.value; disegna(); });
     $('#ar-stato', v).addEventListener('change', (e) => { st.stato = e.target.value; disegna(); });

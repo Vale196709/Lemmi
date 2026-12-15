@@ -63,6 +63,7 @@
     const ok = esito.filter((x) => x.righe !== '').length;
     stato.textContent = 'Copia salvata: ' + nomeFile + ' (' + ok + ' tabelle).';
     toast('Copia di sicurezza scaricata', 'ok');
+    if (window.Lemmi.manutenzione) window.Lemmi.manutenzione.segnaCopia('excel', bytes.byteLength);
     btn.disabled = false; btn.textContent = etichetta;
   }
 

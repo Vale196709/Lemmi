@@ -148,7 +148,7 @@
       const w = window.open('', '_blank');
       if (!w) { toast('Il browser ha bloccato la finestra di stampa: usa «Scarica in Word».', 'bad'); return; }
       const corpo = daTesto(ta.value).map((p) => (typeof p === 'object' ? `<h2>${esc(p.titolo)}</h2>` : `<p>${esc(p)}</p>`)).join('');
-      w.document.write(`<!doctype html><meta charset="utf-8"><title>Relazione annuale ${anno}</title><style>body{font:14pt/1.5 "Times New Roman",serif;margin:2.5cm;text-align:justify}h1,h2{font-size:14pt}h1{text-align:center}p{text-indent:1.2cm;margin:0 0 .5em}</style><h1>RELAZIONE ANNUALE DEL MAESTRO VENERABILE – ANNO ${anno}</h1>${corpo}`);
+      w.document.write(`<!doctype html><meta charset="utf-8"><title>Relazione annuale ${anno}</title><style>body{font:14pt/1.5 "Times New Roman",serif;margin:1cm 1.2cm;text-align:justify}h1,h2{font-size:14pt}h1{text-align:center}p{text-indent:1.2cm;margin:0 0 .5em}${L.stampaCss ? L.stampaCss() : ''}.st-testa{text-indent:0}</style>${L.stampaTesta ? L.stampaTesta('Relazione annuale ' + anno) : ''}<h1>RELAZIONE ANNUALE DEL MAESTRO VENERABILE – ANNO ${anno}</h1>${corpo}`);
       w.document.close(); w.focus(); w.print();
     });
     carica();

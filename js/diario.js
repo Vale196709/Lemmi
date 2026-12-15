@@ -91,7 +91,7 @@
         <td>${esc(r.destinatario || '—')}</td>
         <td>${badgeStato(r)}</td>
         <td>${r.stato === 'chiusa' ? (r.chiusa_il ? '<span class="muted">chiusa il ' + esc(fmtData(r.chiusa_il)) + '</span>' : '—') : `${esc(r.prossimo_adempimento || '—')}${r.attesa_da ? `<div class="muted">da: ${esc(r.attesa_da)}</div>` : ''}${r.scadenza ? `<div><span class="badge ${scaduta(r) ? 'bad' : 'gray'}">entro il ${esc(fmtData(r.scadenza))}</span></div>` : ''}`}</td></tr>`).join('')}</tbody></table></div>`
-      : `<div class="empty">${(L.IC && L.IC.diario) || ''}<div>${st.righe.length ? 'Nessuna attività per questa ricerca.' : 'Il diario è vuoto.' + (scrive() ? ' Con «Nuova attività» registri il primo invio, per esempio il piè di lista.' : '')}</div></div>`;
+      : `<div class="empty">${(L.IC && L.IC.diario) || ''}<div>${st.righe.length ? 'Nessuna attività per questa ricerca.' : 'Il diario è vuoto.' + (scrive() ? ' Con «Nuova attività» registri il primo invio, per esempio il piè di lista.' + L.azioneVuoto('#dg-nuovo', 'Nuova attività') : '')}</div></div>`;
     $$('tr[data-id]', v).forEach((tr) => tr.addEventListener('click', () => dettaglio(tr.dataset.id)));
   }
 
@@ -276,7 +276,7 @@
       <div class="actions mb-14"><select id="dg-anno" class="w-auto" aria-label="Anno"></select>
         <div class="searchbar">${(L.IC && L.IC.search) || ''}<input id="dg-q" type="search" placeholder="Cerca oggetto, destinatario, cartella…"></div>
         <select id="dg-stato" class="w-auto" aria-label="Stato"><option value="">Tutti gli stati</option>${Object.keys(STATI).map((k) => `<option value="${k}">${esc(STATI[k])}</option>`).join('')}<option value="scadute">Con scadenza superata</option></select></div>
-      <div id="dg-lista"><div class="empty">Caricamento…</div></div>`;
+      <div id="dg-lista">${L.attesa()}</div>`;
     st.q = ''; st.stato = ''; st.anno = Number(oggi().slice(0, 4));
     $('#dg-anno', v).addEventListener('change', (e) => { st.anno = Number(e.target.value); const r = $('#dg-riep'); if (r) r.innerHTML = riepilogo(); riquadroRicorrenti(); disegna(); });
     $('#dg-q', v).addEventListener('input', (e) => { st.q = e.target.value; disegna(); });

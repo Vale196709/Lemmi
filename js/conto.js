@@ -353,7 +353,7 @@
             x.stato_riconciliazione === 'ignorato' ? `<button type="button" data-rip="${esc(x.id)}">Ripristina</button>` : '',
             isAdmin() && x.origine === 'manuale' ? `<button type="button" class="pericolo" data-delm="${esc(x.id)}">Elimina</button>` : '',
           ]) : ''}</td></tr>`;
-      }).join('') : `<tr><td colspan="6"><div class="empty">${IC.inbox}<div>${cs.mov.length ? 'Nessun risultato.' : 'Nessun movimento nel ' + P.pag.anno + '.' + (canPay() ? ' Importa l’estratto conto della banca per iniziare.' : '')}</div></div></td></tr>`;
+      }).join('') : `<tr><td colspan="6"><div class="empty">${IC.inbox}<div>${cs.mov.length ? 'Nessun risultato.' : 'Nessun movimento nel ' + P.pag.anno + '.' + (canPay() ? ' Importa l’estratto conto della banca per iniziare.' + L.azioneVuoto('#c-imp', 'Importa estratto conto') : '')}</div></div></td></tr>`;
       const trova = (id) => cs.mov.find((x) => x.id === id);
       attivaMenuAzioni(c);
       $$('[data-lega]', c).forEach((b) => b.addEventListener('click', () => apriCollega(trova(b.dataset.lega), P).catch((e) => toast(messaggioErrore(e), 'bad'))));

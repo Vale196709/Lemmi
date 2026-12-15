@@ -235,7 +235,7 @@
       $('#lv-conta').textContent = lista.length + (lista.length === 1 ? ' tavola' : ' tavole');
       const c = $('#lv-corpo');
       if (!lista.length) {
-        c.innerHTML = `<div class="card empty">${IC.inbox}<div>${lv.righe.length ? 'Nessun risultato.' : 'Nessuna tavola registrata.' + (puoGestire() ? ' Usa “Nuova tavola” per aggiungerne una.' : '')}</div></div>`;
+        c.innerHTML = `<div class="card empty">${IC.inbox}<div>${lv.righe.length ? 'Nessun risultato.' : 'Nessuna tavola registrata.' + (puoGestire() ? ' Usa “Nuova tavola” per aggiungerne una.' + L.azioneVuoto('#lv-new', 'Nuova tavola') : '')}</div></div>`;
         return;
       }
       c.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Tavola</th><th>Autore</th><th>Grado</th><th>Data</th><th>Discussa il</th><th>File</th><th></th></tr></thead><tbody>

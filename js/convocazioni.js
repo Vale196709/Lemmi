@@ -145,9 +145,10 @@
     const el = Array.isArray(r.elenco) ? r.elenco : null;
     if (!el || !el.length) return `<li>${rigaInvio(r)}${r.canale !== 'whatsapp' ? ' <span class="muted t-small">(elenco dei nomi non disponibile)</span>' : ''}</li>`;
     const ko = el.filter((x) => x.esito === 'non_recapitata');
-    return `<li><details class="cv-reg"><summary>${rigaInvio(r)} · <u>vedi i nomi</u></summary>
+    const ric = r.ricevuta && r.canale === 'email_app' ? ` data-ric-invio="${esc(r.id)}"` : '';
+    return `<li><details class="cv-reg"${ric}><summary>${rigaInvio(r)}${ric ? ' <span class="ric-conta" data-ric-conta></span>' : ''} · <u>vedi i nomi</u></summary>
       ${ko.length ? `<div class="notice mt-8"><b>Non recapitata a:</b> ${ko.map((x) => esc(x.nome + ' (' + x.email + ')')).join(', ')}</div>` : ''}
-      <ol class="cv-reg-lista mt-8">${el.map((x) => `<li class="${x.esito === 'non_recapitata' ? 'ko' : ''}">${esc(x.nome)} <span class="muted t-small">${esc(x.email)}${x.esito === 'non_recapitata' ? ' · non recapitata' : ''}</span></li>`).join('')}</ol>
+      <ol class="cv-reg-lista mt-8">${el.map((x) => `<li class="${x.esito === 'non_recapitata' ? 'ko' : ''}" data-email="${esc(String(x.email || '').toLowerCase())}">${esc(x.nome)} <span class="muted t-small">${esc(x.email)}${x.esito === 'non_recapitata' ? ' · non recapitata' : ''}</span></li>`).join('')}</ol>
     </details></li>`;
   }
 
@@ -160,7 +161,7 @@
     ov.className = 'modal-ov';
     ov.innerHTML = `<div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="cv-t">
       <div class="modal-h"><h2 id="cv-t">Convocazione per e-mail</h2><button class="btn ghost small" type="button" data-chiudi>Chiudi</button></div>
-      <div class="modal-b" id="cv-b"><div class="muted">Preparo i destinatari…</div></div></div>`;
+      <div class="modal-b" id="cv-b">${L.attesa('Preparo i destinatari')}</div></div>`;
     document.body.appendChild(ov);
     const chiudi = () => { ov.remove(); document.removeEventListener('keydown', esc_); };
     const esc_ = (e) => { if (e.key === 'Escape') chiudi(); };
@@ -232,6 +233,7 @@
       <div class="mt-14"><b>Registro degli invii</b>
         ${invii === null ? '<div class="notice mt-8">Il registro non è attivo: esegui lo script SQL 58 in Supabase.</div>'
           : invii.length ? `<ul class="mt-8">${invii.map(voceInvio).join('')}</ul>` : '<div class="muted mt-8">Nessun invio registrato per questa tornata.</div>'}</div>`;
+    if (L.ricevute && invii && invii.length) L.ricevute.decora($('#cv-b', ov));
 
     const ogg = () => $('#cv-ogg', ov).value.trim();
     const txt = () => $('#cv-txt', ov).value;

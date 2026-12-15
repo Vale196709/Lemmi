@@ -155,7 +155,7 @@
         }).join('') : '<tr><td colspan="5"><div class="empty"><div>Nessun utente configurato.</div></div></td></tr>'}</tbody></table></div>
       <div class="hint mt-12">Nome, cognome e grado vengono dall’anagrafica dei Fratelli: il collegamento avviene dall’e-mail (se è la stessa dell’anagrafica) oppure scegliendo il Fratello dall’elenco. Gli utenti si creano da qui con «Nuovo utente»; con «Disattiva» si sospende l’accesso (si può riattivare), con «Elimina» lo si toglie per sempre (il Fratello resta comunque in anagrafica). Il profilo si cambia dal menu della colonna «Profilo» (non si può cambiare il proprio, per non restare senza amministratore).</div>`;
 
-    v.insertAdjacentHTML('beforeend', '<div class="card mt-18" id="u-registro"><h2>Ultime operazioni sugli utenti</h2><div class="empty"><div>Caricamento…</div></div></div>');
+    v.insertAdjacentHTML('beforeend', '<div class="card mt-18" id="u-registro"><h2>Ultime operazioni sugli utenti</h2>' + L.attesa() + '</div>');
     (async () => {
       const box = $('#u-registro', v);
       let op = [];

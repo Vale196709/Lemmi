@@ -75,7 +75,7 @@
         <td><span class="badge ${r.due_passaggi ? 'ok' : 'gray'}">${r.due_passaggi ? 'due passaggi' : 'senza due passaggi'}</span>${r.recapiti_recupero ? '' : '<div><span class="badge gray">recupero da indicare</span></div>'}</td>
         <td data-sort="${esc(r.ultimo_cambio_password || '0000')}">${r.ultimo_cambio_password ? esc(fmtData(r.ultimo_cambio_password)) : '<span class="muted">mai registrato</span>'}${r.attivo && passwordDaCambiare(r) ? '<div><span class="badge warn">da cambiare</span></div>' : ''}</td>
         <td>${esc(r.custodia_credenziali || '—')}</td></tr>`).join('')}</tbody></table></div>`
-      : `<div class="empty">${(L.IC && L.IC.chiave) || ''}<div>${st.righe.length ? 'Nessun servizio attivo.' : 'Nessuna casella o servizio registrato.' + (scrive() ? ' Con «Nuovo servizio» puoi cominciare dalla PEC e dalla PEO della Loggia.' : '')}</div></div>`;
+      : `<div class="empty">${(L.IC && L.IC.chiave) || ''}<div>${st.righe.length ? 'Nessun servizio attivo.' : 'Nessuna casella o servizio registrato.' + (scrive() ? ' Con «Nuovo servizio» puoi cominciare dalla PEC e dalla PEO della Loggia.' + L.azioneVuoto('#rn-nuovo', 'Nuovo servizio') : '')}</div></div>`;
     $$('tr[data-id]', v).forEach((tr) => tr.addEventListener('click', () => dettaglio(tr.dataset.id)));
   }
 
@@ -215,7 +215,7 @@
       <div class="notice mb-14">Le password <b>non</b> si scrivono nell’app: qui si annota dove sono custodite. A ogni rinnovo delle cariche il nuovo Venerabile e il nuovo Segretario cambiano le password, verificano recapiti di recupero e verifica in due passaggi e tolgono gli accessi non più autorizzati: poi qui si preme «Password cambiata oggi».</div>
       <div id="rn-riep"></div>
       <div class="actions mb-12"><label class="m-0"><input type="checkbox" id="rn-dism"> Mostra anche i servizi dismessi</label></div>
-      <div id="rn-lista"><div class="empty">Caricamento…</div></div>`;
+      <div id="rn-lista">${L.attesa()}</div>`;
     const nu = $('#rn-nuovo', v); if (nu) nu.onclick = () => modulo(null);
     st.dismessi = false;
     $('#rn-dism', v).addEventListener('change', (e) => { st.dismessi = e.target.checked; disegna(); });

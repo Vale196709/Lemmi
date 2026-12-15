@@ -194,6 +194,16 @@ const SCHERMI = [{ nome: 'computer', viewport: { width: 1366, height: 860 } }, {
           return { vuota: !v || !v.textContent.trim(), errore: !!(v && /Si è verificato un errore|Pagina non trovata|non ha accesso/.test(v.textContent)), testo: v ? v.textContent.trim().slice(0, 140) : '', fuori };
         }, !!schermo.isMobile);
         await pg.screenshot({ path: path.join(cartellaFoto, nome + '.png'), fullPage: true });
+        // Calendario: la vista a griglia del mese si apre, non fa scorrere la pagina di lato, e si torna all'elenco
+        if (h === 'calendario' && await pg.$('[data-vista="mese"]')) {
+          await pg.click('[data-vista="mese"]');
+          await pg.waitForTimeout(250);
+          const mese = await pg.evaluate(() => ({ griglia: !!document.querySelector('.cm-griglia'), celle: document.querySelectorAll('.cm-cella:not(.fuori)').length, lato: document.documentElement.scrollWidth > window.innerWidth + 1 }));
+          if (!mese.griglia || mese.celle < 28) esito.fuori.push('calendario: la vista Mese non si apre (' + mese.celle + ' giorni)');
+          if (mese.lato) esito.fuori.push('calendario: la vista Mese fa scorrere la pagina di lato');
+          await pg.screenshot({ path: path.join(cartellaFoto, nome + '_mese.png'), fullPage: true });
+          await pg.click('[data-vista="elenco"]');
+        }
         // ogni campo per scegliere un file deve essere visibile, oppure avere un pulsante (label) che lo apre
         const fileNascosti = async () => pg.evaluate(() => [...document.querySelectorAll('input[type=file]')]
           .filter((i) => i.offsetParent === null && !(i.id && document.querySelector('label.btn[for="' + i.id + '"]')))

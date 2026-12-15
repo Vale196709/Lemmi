@@ -90,7 +90,7 @@
   const livelloSpazio = (p) => (p >= 90 ? 'bad' : p >= 70 ? 'warn' : 'ok');
   const ETICHETTA = { ok: 'In ordine', warn: 'Da controllare', bad: 'Urgente' };
 
-  function sintesi(sp, errSp, elenco, stato, errBk, vs) {
+  function sintesi(sp, errSp, elenco, stato, errBk, vs, manut) {
     const righe = [];
     const add = (livello, titolo, testo, cosa, vai) => righe.push({ livello, titolo, testo, cosa: cosa || '', vai });
     const lim = (window.LEMMI_VERSIONE && window.LEMMI_VERSIONE.limiti) || { db_mb: 500, file_mb: 1024 };
@@ -123,7 +123,9 @@
       if (comp && ggC > 10) add('warn', 'Backup completo', 'L’ultimo risale a ' + ggC + ' giorni fa (ne è previsto uno a settimana).', 'Eseguine uno nei dettagli.', 'sys-backup');
     }
 
-    if (window.LemmiBackupCompleto) {
+    // dalla v0.92.0 (script 66) le copie scaricate si registrano nel database e valgono per tutti i dispositivi
+    const inDb = L.manutenzione ? L.manutenzione.righeSintesi(manut, add) : false;
+    if (!inDb && window.LemmiBackupCompleto) {
       let bc = null; try { bc = localStorage.getItem(window.LemmiBackupCompleto.CHIAVE_ULTIMO); } catch (_) { bc = null; }
       const ggB = bc ? giorniFa(bc) : null;
       const cosaB = 'Crea l’archivio cifrato nella scheda «Backup completo dell’applicazione» e conservalo fuori da Supabase.';
@@ -132,10 +134,12 @@
       else add('ok', 'Backup completo dell’applicazione', 'Ultimo archivio completo creato da questo dispositivo: ' + quando(ggB) + '.', 'Se lo crei da un altro dispositivo, questo promemoria non lo sa.', 'sys-backup-completo');
     }
     const sc = leggiScarico(), ggS = sc ? giorniFa(sc) : null;
+    if (!inDb) {
     const nota = 'I backup stanno nello stesso database di Supabase: una copia scaricata e tenuta altrove protegge anche se il progetto andasse perso o sospeso.';
     if (!sc) add('warn', 'Copia fuori da Supabase', 'Da questo dispositivo non risulta nessuna copia scaricata.', 'Scarica il backup completo in Excel e conservalo in un posto sicuro. ' + nota, 'sys-backup');
     else if (ggS > 7) add('warn', 'Copia fuori da Supabase', 'L’ultima copia scaricata da questo dispositivo risale a ' + ggS + ' giorni fa.', 'Scarica una copia aggiornata. ' + nota, 'sys-backup');
     else add('ok', 'Copia fuori da Supabase', 'Ultima copia scaricata da questo dispositivo: ' + quando(ggS) + '.', 'Se scarichi da un altro dispositivo, questo promemoria non lo sa.', 'sys-backup');
+    }
 
     if (vs) {
       const manc = vs.script.filter((x) => x.esito === 'manca').map((x) => x.k.s);
@@ -227,6 +231,7 @@
       a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 15000);
       segnaScarico();
+      if (L.manutenzione) L.manutenzione.segnaCopia('backup');
       toast('Backup scaricato', 'ok');
     } catch (e) { toast(messaggioErrore(e), 'bad'); }
     btn.disabled = false; btn.textContent = etichetta;
@@ -261,8 +266,9 @@
     } catch (e) { errBk = nonPresente(e) ? manca : '<b>Impossibile leggere i backup.</b><br>' + esc(messaggioErrore(e)); }
 
     const vs = await vsP;
+    const manut = L.manutenzione ? await L.manutenzione.stato() : null;
     v.innerHTML = `<div class="page-head"><div><h1>Stato del sistema</h1><p>Il riepilogo qui sotto dice se serve fare qualcosa · visibile solo all’amministratore</p></div></div>
-      ${sintesi(sp, errSp, elenco, stato, errBk, vs)}
+      ${sintesi(sp, errSp, elenco, stato, errBk, vs, manut)}
       <div id="sys-script">${vs ? window.LemmiVerificaScript.card(vs) : ''}</div>
       <div id="sys-spazio">${cardSpazio(sp, errSp)}</div>
       <div id="sys-backup">${cardBackup(elenco, stato, errBk)}</div>

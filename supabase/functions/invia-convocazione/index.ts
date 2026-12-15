@@ -13,6 +13,8 @@
 //         "invia" (ai Fratelli attivi scelti nell'app, o a tutti; in copia nascosta, a gruppi; registra l'invio
 //         con l'elenco dei Fratelli raggiunti: colonna "elenco", script 63). Con "comunicazione": true si invia
 //         senza tornata (pagina Comunicazioni); con "ricevuta": true si chiede la ricevuta di lettura (script 64).
+// v0.92.0: ogni e-mail ha un Message-ID con l'identificativo dell'invio (lemmi-<id>-n@dominio), riportato dalle
+//          ricevute di lettura, che così si abbinano al registro (funzione leggi-posta, azione "ricevute", script 66).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import nodemailer from 'npm:nodemailer@6.9.16';
 import { Buffer } from 'node:buffer';
@@ -139,10 +141,14 @@ Deno.serve(async (req) => {
     const msg: Record<string, unknown> = await messaggio(oggetto, testo);
     // ricevuta di lettura classica: la chiede il programma di posta del Fratello, la risposta torna alla casella della Loggia
     if (ricevuta) msg.headers = { 'Disposition-Notification-To': utente, 'Return-Receipt-To': utente };
+    // identificativo dell'invio nel Message-ID: le ricevute di lettura lo riportano e si abbinano al registro (script 66)
+    const idInvio = crypto.randomUUID();
+    const dominio = (utente.split('@')[1] || 'lemmi.app').toLowerCase();
     let inviati = 0; const falliti: string[] = []; let ultimoErrore = '';
     for (let i = 0; i < dest.length; i += GRUPPO) {
       const gruppo = dest.slice(i, i + GRUPPO);
-      try { await posta.sendMail({ from: mittente, to: utente, bcc: gruppo, ...msg }); inviati += gruppo.length; }
+      const messageId = '<lemmi-' + idInvio + '-' + (i / GRUPPO + 1) + '@' + dominio + '>';
+      try { await posta.sendMail({ from: mittente, to: utente, bcc: gruppo, messageId, ...msg }); inviati += gruppo.length; }
       catch (e) { falliti.push(...gruppo); ultimoErrore = errorePosta(e); if (inviati === 0) break; }
       if (i + GRUPPO < dest.length) await pausa(1500);
     }
@@ -152,7 +158,7 @@ Deno.serve(async (req) => {
     const nonRecapitati = new Set(falliti.map((x) => x.toLowerCase()));
     elenco.forEach((x) => { if (nonRecapitati.has(x.email.toLowerCase())) x.esito = 'non_recapitata'; });
     const meta = u.user.user_metadata || {};
-    const riga = { tornata_id: t ? t.id : null, tipo: comunicazione ? 'comunicazione' : 'convocazione', canale: 'email_app', destinatari: inviati, senza_email: senza,
+    const riga = { id: idInvio, tornata_id: t ? t.id : null, tipo: comunicazione ? 'comunicazione' : 'convocazione', canale: 'email_app', destinatari: inviati, senza_email: senza,
       non_recapitati: falliti.length, elenco, oggetto, testo, ricevuta, inviato_da: u.user.id, inviato_da_nome: String(meta.nome_visualizzato || u.user.email || '') };
     const { error: eReg } = await admin.from('invii_convocazione').insert(riga);
     if (eReg && comunicazione) console.error('registro comunicazioni: ' + eReg.message);

@@ -690,7 +690,7 @@
         <td><span class="badge gold">${esc(TIPI_DOMANDA[b.tipo_domanda] || b.tipo_domanda)}</span></td>
         <td>${fmtData(b.data_domanda)}</td><td>${fmtData(b.data_prima_votazione)}</td>
         <td>${b.tipo_domanda === 'iniziazione' ? fmtData(b.data_seconda_votazione) : '—'}</td></tr>`).join('')
-        : `<tr><td colspan="5"><div class="empty">${IC.inbox}<div>${lista.length ? 'Nessun risultato.' : 'Ancora nessun bussante inserito.'}</div></div></td></tr>`;
+        : `<tr><td colspan="5"><div class="empty">${IC.inbox}<div>${lista.length ? 'Nessun risultato.' : 'Ancora nessun bussante inserito.' + (canEdit() ? '<div><a class="btn gold small" href="#/bussanti/nuovo">Nuovo bussante</a></div>' : '')}</div></div></td></tr>`;
       collegaRighe($('#righe'));
     };
     $('#q').addEventListener('input', disegna);

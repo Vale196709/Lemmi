@@ -294,6 +294,7 @@ ${info.anomalie.length ? '\nANOMALIE DURANTE LA CREAZIONE\n' + info.anomalie.map
           setTimeout(() => URL.revokeObjectURL(a.href), 60000);
         }
         try { localStorage.setItem(CHIAVE_ULTIMO, new Date().toISOString()); } catch (_) { /* il promemoria non si aggiorna */ }
+        if (L.manutenzione) L.manutenzione.segnaCopia('completo', blob && blob.size);
         stato('Archivio creato: ' + risultato.righe + ' righe in ' + Object.keys(risultato.tabelle).length + ' tabelle, ' + risultato.fileScaricati + ' file, ' + risultato.codiceFile + ' file di codice.' +
           (risultato.anomalie.length ? ' Attenzione: ' + risultato.anomalie.length + ' anomalie, elencate nel file LEGGIMI-RIPRISTINO.txt dentro l’archivio.' : ' Nessuna anomalia.'), 1);
         L.toast(risultato.anomalie.length ? 'Backup creato con ' + risultato.anomalie.length + ' anomalie' : 'Backup completo creato', risultato.anomalie.length ? 'bad' : 'ok');

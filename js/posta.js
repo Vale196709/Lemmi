@@ -155,7 +155,7 @@
     let ultimo = null;
 
     async function carica() {
-      el.innerHTML = '<div class="muted">Leggo la casella…</div>';
+      el.innerHTML = L.attesa('Leggo la casella');
       try {
         ultimo = await chiama({ azione: 'elenco', cartella: sessione.cartella, pagina: sessione.pagina, cerca: sessione.cerca, non_letti: sessione.nonLetti });
         if (ultimo.pagina > ultimo.pagine && sessione.pagina > 1) { sessione.pagina = ultimo.pagine; return carica(); }

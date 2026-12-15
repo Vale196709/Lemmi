@@ -35,6 +35,7 @@
     { s: 63, cosa: 'Elenco dei Fratelli raggiunti dalle convocazioni', tipo: 'colonna', t: 'invii_convocazione', c: 'elenco' },
     { s: 64, cosa: 'Comunicazioni ai Fratelli e ricevuta di lettura', tipo: 'colonna', t: 'invii_convocazione', c: 'ricevuta' },
     { s: 65, cosa: 'Liberatoria al primo accesso e consensi privacy', tipo: 'tabella', t: 'liberatoria_accettazioni' },
+    { s: 66, cosa: 'Manutenzione automatica e ricevute di lettura', tipo: 'tabella', t: 'ricevute_lettura' },
   ];
 
   const mancante = (err) => {

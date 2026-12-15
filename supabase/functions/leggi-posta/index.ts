@@ -1,4 +1,4 @@
-// Lemmi - funzione "leggi-posta" (Supabase Edge Function), v0.90.0
+// Lemmi - funzione "leggi-posta" (Supabase Edge Function), v0.92.0
 // Legge la casella di posta della Loggia (posta normale ospitata su Aruba) in SOLA LETTURA, tramite IMAP sicuro
 // sulla porta 993. La casella viene aperta in modalità di sola consultazione (EXAMINE): l'app non cancella,
 // non sposta e non segna come letto nessun messaggio. Nulla viene salvato nel database.
@@ -9,7 +9,9 @@
 //   IMAP_PORT      (facoltativo) porta, predefinita 993
 // Azioni: "cartelle" (elenco delle cartelle con i non letti), "elenco" (messaggi di una cartella, dal più recente,
 //         a pagine, con ricerca per mittente o oggetto), "apri" (un messaggio: testo, HTML ed elenco allegati),
-//         "allegato" (il contenuto di un allegato, in base64).
+//         "allegato" (il contenuto di un allegato, in base64),
+//         "ricevute" (v0.92.0: le ricevute di lettura arrivate da una data, con destinatario, Message-ID originale
+//         ed esito, che l'app abbina ai Fratelli con la funzione registra_ricevute del database, script 66).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { ImapFlow } from 'npm:imapflow@2.12.2';
 import PostalMime from 'npm:postal-mime@4.2.1';
@@ -39,6 +41,21 @@ function esamina(n: any, r = { allegati: false, ricevuta: false }) {
   if (String(n.disposition || '').toLowerCase() === 'attachment' || (n.dispositionParameters && n.dispositionParameters.filename)) r.allegati = true;
   (n.childNodes || []).forEach((c: unknown) => esamina(c, r));
   return r;
+}
+
+// campi della parte message/disposition-notification (RFC 8098)
+const MAX_RICEVUTE = 300;
+function leggiRicevuta(t: string) {
+  const campo = (nome: string) => {
+    const m = t.match(new RegExp('^' + nome + ':[ \\t]*([^\\r\\n]*(?:\\r?\\n[ \\t]+[^\\r\\n]*)*)', 'im'));
+    return m ? m[1].replace(/\r?\n[ \t]+/g, ' ').trim() : '';
+  };
+  const mid = (campo('Original-Message-ID').match(/<[^>]+>/) || [''])[0];
+  const fin = campo('Final-Recipient') || campo('Original-Recipient');
+  const dest = ((fin.split(';')[1] || fin).trim().match(/[^\s<>]+@[^\s<>]+/) || [''])[0];
+  const disp = campo('Disposition').toLowerCase();
+  const esito = (disp.match(/(displayed|deleted|dispatched|processed|denied|failed)/) || [''])[0];
+  return { original_mid: mid, destinatario: dest, esito };
 }
 
 function erroreCasella(e: unknown): string {
@@ -124,6 +141,44 @@ export async function gestisci(azione: string, b: Record<string, unknown>, cfg: 
         messaggi.sort((x, y) => y.uid - x.uid);
       }
       return { casella: cfg.utente, cartella, totale, pagina, per_pagina: per, pagine: Math.max(1, Math.ceil(totale / per)), messaggi };
+    }));
+  }
+
+  if (azione === 'ricevute') {
+    // da quando cercare: al massimo 180 giorni indietro, predefinito 60
+    const min = Date.now() - 180 * 86400000;
+    let dal = new Date(String(b.dal || ''));
+    if (isNaN(dal.getTime())) dal = new Date(Date.now() - 60 * 86400000);
+    if (dal.getTime() < min) dal = new Date(min);
+    return consulta(cfg, (c) => inCartella(c, 'INBOX', async () => {
+      const uids = ((await c.search({ since: dal }, { uid: true })) || []).slice().sort((x, y) => y - x);
+      const candidati: number[] = [];
+      for (let i = 0; i < uids.length && candidati.length < MAX_RICEVUTE; i += 200) {
+        const blocco = uids.slice(i, i + 200);
+        for await (const m of c.fetch(blocco.join(','), { uid: true, bodyStructure: true }, { uid: true })) {
+          if (esamina(m.bodyStructure).ricevuta && candidati.length < MAX_RICEVUTE) candidati.push(m.uid);
+        }
+      }
+      // deno-lint-ignore no-explicit-any
+      const ricevute: any[] = [];
+      for (const uid of candidati) {
+        const m = await c.fetchOne(String(uid), { uid: true, envelope: true, internalDate: true, source: true }, { uid: true });
+        if (!m || !m.source) continue;
+        let grezzo = new TextDecoder('latin1').decode(m.source);
+        let rr = leggiRicevuta(grezzo);
+        if (!rr.original_mid && !rr.destinatario) {
+          // la parte della ricevuta può essere codificata: si legge dal messaggio analizzato
+          try {
+            const p = await PostalMime.parse(m.source, { attachmentEncoding: 'base64' });
+            const parte = (p.attachments || []).find((a) => /disposition-notification/i.test(a.mimeType || ''));
+            if (parte) { grezzo = atob(String(parte.content || '')); rr = leggiRicevuta(grezzo); }
+          } catch (_) { /* si usa quello che c'è */ }
+        }
+        const e = m.envelope || {};
+        ricevute.push({ uid: m.uid, oggetto: e.subject || '', data: e.date || m.internalDate || null,
+          da: (e.from && e.from[0] && e.from[0].address) || '', ...rr });
+      }
+      return { casella: cfg.utente, dal: dal.toISOString(), ricevute };
     }));
   }
 
