@@ -14,7 +14,7 @@
   const VISIBILITA = { ufficio: 'Solo ufficio (Amministratore, Maestro Venerabile, Segretario)', fratelli: 'Tutti i Fratelli' };
   // formati già compressi: lo ZIP non porterebbe risparmio, quindi non si prova nemmeno
   const GIA_COMPRESSI = ['zip', '7z', 'rar', 'gz', 'bz2', 'xz', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'heif', 'avif', 'mp3', 'm4a', 'aac', 'ogg', 'mp4', 'mov', 'mkv', 'avi', 'webm', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'epub'];
-  const bi = { righe: [], q: '', cat: '', puoCaricare: false };
+  const bi = { righe: [], q: '', cat: '', puoCaricare: false, nomi: {} };
 
   // carica chi è Maestro (Venerabile e Segretario lo sono sempre); modifica ed elimina solo i propri file (l'amministratore tutto)
   const puoGestire = () => bi.puoCaricare;
@@ -78,7 +78,22 @@
   async function carica() {
     bi.righe = chk(await state.sb.from('biblioteca').select('*').order('creato_il', { ascending: false }));
     try { bi.puoCaricare = chk(await state.sb.rpc('puo_caricare_biblioteca')) === true; } catch (e) { bi.puoCaricare = false; }
+    // chi ha caricato (script 67); senza lo script resta solo la data
+    bi.nomi = {};
+    try { (chk(await state.sb.rpc('biblioteca_caricatori')) || []).forEach((x) => { bi.nomi[x.user_id] = x.nome; }); } catch (e) { /* script 67 non eseguito */ }
   }
+  const caricatoDa = (r) => (state.user && r.creato_da === state.user.id ? 'te' : bi.nomi[r.creato_da] || '');
+  // data e ora locali (Roma), non quelle UTC del database: gg/mm/aaaa alle hh:mm
+  const quando = (ts) => {
+    const d = new Date(ts); if (isNaN(d)) return '';
+    const p = (n) => String(n).padStart(2, '0');
+    return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' alle ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  };
+  // nome del file, chi e quando su un'unica riga
+  const rigaInfo = (r) => {
+    const chi = caricatoDa(r);
+    return [esc(r.file_nome), 'caricato' + (chi ? ' da <b>' + esc(chi) + '</b>' : '') + (r.creato_il && quando(r.creato_il) ? ' il ' + quando(r.creato_il) : '')].join(' · ');
+  };
 
   /* ---------- finestra ---------- */
   function finestra(titolo, corpo, opt) {
@@ -205,7 +220,7 @@
       <div class="f s4"><label for="b-anno">Anno</label><input id="b-anno" name="anno" inputmode="numeric" maxlength="4" value="${esc(r.anno || '')}"></div>
       <div class="f s12"><label for="b-desc">Descrizione</label><textarea id="b-desc" name="descrizione" rows="2">${esc(r.descrizione || '')}</textarea></div>
       <div class="f s12"><label for="b-vis">Chi può vederlo</label><select id="b-vis" name="visibilita">${opzioni(VISIBILITA, r.visibilita)}</select></div>
-      <div class="f s12 hint">File: <b>${esc(r.file_nome)}</b> · ${kb(r.dimensione_originale || r.dimensione || 0)}. Per cambiare il file, eliminalo e caricalo di nuovo.</div></div>`;
+      <div class="f s12 hint">File: ${rigaInfo(r)} · ${kb(r.dimensione_originale || r.dimensione || 0)}. Per cambiare il file, eliminalo e caricalo di nuovo.</div></div>`;
     const m = finestra('Modifica', corpo, {
       extra: '<button class="btn danger" type="button" data-del>Elimina</button>',
       onSubmit: async (f, chiudi, errore) => {
@@ -253,7 +268,7 @@
       <div class="page-head"><div><h1>Biblioteca</h1><p>Libri, pubblicazioni, foto e altri file della Loggia</p></div>
         <div class="right actions">${puoGestire() ? `<button class="btn gold" id="bi-new">${IC.plus} Aggiungi</button>` : ''}</div></div>
       <div class="actions" style="margin-bottom:14px;flex-wrap:wrap">
-        <div class="searchbar">${IC.search}<input id="bi-q" type="search" placeholder="Cerca per titolo, autore o descrizione…" value="${esc(bi.q)}"></div>
+        <div class="searchbar">${IC.search}<input id="bi-q" type="search" placeholder="Cerca per titolo, autore, descrizione o chi l’ha caricato…" value="${esc(bi.q)}"></div>
         <select id="bi-cat" class="w-auto">${opzioni(CATEGORIE, bi.cat, 'Tutte le categorie')}</select>
         <span class="muted" id="bi-conta"></span></div>
       <div id="bi-corpo"></div>`;
@@ -266,7 +281,7 @@
       const lista = bi.righe.filter((r) => {
         if (bi.cat && r.categoria !== bi.cat) return false;
         if (!q) return true;
-        return [r.titolo, r.autore, r.descrizione, r.file_nome].some((s) => String(s || '').toLowerCase().includes(q));
+        return [r.titolo, r.autore, r.descrizione, r.file_nome, caricatoDa(r)].some((s) => String(s || '').toLowerCase().includes(q));
       });
       const tot = lista.reduce((a, r) => a + Number(r.dimensione || 0), 0);
       $('#bi-conta').textContent = lista.length + (lista.length === 1 ? ' elemento' : ' elementi') + (lista.length ? ' · ' + kb(tot) : '');
@@ -278,7 +293,7 @@
       const vis = vedeVisibilita();
       c.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Titolo</th><th>Categoria</th><th>Autore</th><th class="num">Dimensione</th>${vis ? '<th>Visibile a</th>' : ''}<th></th></tr></thead><tbody>${lista.map((r) => {
         const risp = r.compresso && r.dimensione_originale > r.dimensione ? Math.round((1 - r.dimensione / r.dimensione_originale) * 100) : 0;
-        return `<tr data-id="${esc(r.id)}"><td><b>${esc(r.titolo)}</b>${r.descrizione ? `<div class="hint">${esc(r.descrizione)}</div>` : ''}<div class="hint">${esc(r.file_nome)}</div></td>
+        return `<tr data-id="${esc(r.id)}"><td><b>${esc(r.titolo)}</b>${r.descrizione ? `<div class="hint">${esc(r.descrizione)}</div>` : ''}<div class="hint">${rigaInfo(r)}</div></td>
           <td><span class="badge gray">${esc(CATEGORIE[r.categoria] || r.categoria)}</span></td>
           <td>${esc(r.autore || '—')}${r.anno ? `<div class="hint">${esc(r.anno)}</div>` : ''}</td>
           <td class="num">${kb(r.dimensione || 0)}${risp ? `<div class="hint">ZIP −${risp}%</div>` : ''}</td>

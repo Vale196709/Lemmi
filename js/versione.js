@@ -1,9 +1,10 @@
 /* Lemmi - versione dell'app. DA AGGIORNARE a ogni aggiornamento: numero, data e una riga in "storia".
  * Compare in fondo al menu laterale (per tutti) e in Info di sistema > Stato del sistema (amministratore). */
 window.LEMMI_VERSIONE = {
-  numero: '0.92.3',
-  data: '2026-12-15',               // data dell'ultimo aggiornamento (aaaa-mm-gg)
+  numero: '0.93.0',
+  data: '2026-12-17',               // data dell'ultimo aggiornamento (aaaa-mm-gg)
   storia: [
+    { n: '0.93.0', data: '2026-12-17', t: 'Biblioteca: sotto il titolo, su un’unica riga, nome del file, chi l’ha caricato e quando (data e ora); si può cercare anche per chi ha caricato. Script SQL 67' },
     { n: '0.92.3', data: '2026-12-15', t: 'Fratelli sul computer: righe più basse, tutta la riga apre la scheda, intestazione della tabella sempre visibile scorrendo' },
     { n: '0.92.2', data: '2026-12-15', t: 'Utenti del sistema più compatti: una riga per utente, azioni a icone (disattiva/riattiva, password, elimina) con descrizione al passaggio del mouse, spiegazioni e ultime operazioni a scomparsa' },
     { n: '0.92.1', data: '2026-12-15', t: 'Menu laterale in blu più tenue (al posto dell’avorio), più leggero del blu notte di prima; nella modalità scura resta scuro' },

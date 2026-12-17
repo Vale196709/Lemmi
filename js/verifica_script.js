@@ -36,6 +36,7 @@
     { s: 64, cosa: 'Comunicazioni ai Fratelli e ricevuta di lettura', tipo: 'colonna', t: 'invii_convocazione', c: 'ricevuta' },
     { s: 65, cosa: 'Liberatoria al primo accesso e consensi privacy', tipo: 'tabella', t: 'liberatoria_accettazioni' },
     { s: 66, cosa: 'Manutenzione automatica e ricevute di lettura', tipo: 'tabella', t: 'ricevute_lettura' },
+    { s: 67, cosa: 'Biblioteca: chi ha caricato ogni file', tipo: 'funzione', f: 'biblioteca_caricatori', a: {} },
   ];
 
   const mancante = (err) => {
