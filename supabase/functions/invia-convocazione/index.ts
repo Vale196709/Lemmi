@@ -15,6 +15,8 @@
 //         senza tornata (pagina Comunicazioni); con "ricevuta": true si chiede la ricevuta di lettura (script 64).
 // v0.92.0: ogni e-mail ha un Message-ID con l'identificativo dell'invio (lemmi-<id>-n@dominio), riportato dalle
 //          ricevute di lettura, che così si abbinano al registro (funzione leggi-posta, azione "ricevute", script 66).
+// v0.94.0: le comunicazioni possono andare anche ad altri destinatari, non Fratelli ("esterni": [{nome, email}]):
+//          un'e-mail separata per ciascuno, così nessuno vede gli indirizzi degli altri; nel registro hanno "esterno": true.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import nodemailer from 'npm:nodemailer@6.9.16';
 import { Buffer } from 'node:buffer';
@@ -29,6 +31,7 @@ const GRUPPO = 10;   // destinatari in copia nascosta per ogni e-mail (prudenza 
 const risposta = (dati: unknown, stato = 200) =>
   new Response(JSON.stringify(dati), { status: stato, headers: { ...CORS, 'Content-Type': 'application/json' } });
 const emailValida = (e: string) => /^[^\s@,;<>()"]+@[^\s@.][^\s@]*\.[A-Za-z]{2,}$/.test(e) && !/\.\./.test(e.split('@')[1] || '');
+const MAX_ESTERNI = 20;   // altri destinatari per ogni comunicazione
 const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // sigillo della Loggia in fondo all'e-mail (immagine incorporata, non un link esterno da sbloccare)
@@ -122,11 +125,21 @@ Deno.serve(async (req) => {
     // 3. destinatari: Fratelli attivi, prima e-mail o (se manca o è sbagliata) la seconda; nessun doppione
     // se l'app manda l'elenco dei Fratelli scelti, si invia solo a loro (sempre e solo tra i Fratelli attivi)
     const scelti: Set<string> | null = Array.isArray(b.fratelli) ? new Set(b.fratelli.map(String)) : null;
-    if (scelti && !scelti.size) return risposta({ errore: 'Nessun Fratello scelto.' }, 400);
+    // altri destinatari: solo per le comunicazioni, mai per le convocazioni
+    const esterni: { nome: string; email: string }[] = [];
+    if (comunicazione && Array.isArray(b.esterni)) {
+      for (const x of b.esterni) {
+        const email = String(x?.email || '').trim();
+        if (!emailValida(email)) return risposta({ errore: 'Indirizzo non valido tra gli altri destinatari: ' + email.slice(0, 100) }, 400);
+        if (!esterni.some((y) => y.email.toLowerCase() === email.toLowerCase())) esterni.push({ nome: String(x?.nome || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 120), email });
+      }
+      if (esterni.length > MAX_ESTERNI) return risposta({ errore: 'Al massimo ' + MAX_ESTERNI + ' altri destinatari per ogni comunicazione.' }, 400);
+    }
+    if (scelti && !scelti.size && !esterni.length) return risposta({ errore: 'Nessun destinatario scelto.' }, 400);
     const { data: fr, error: eF } = await admin.from('fratelli').select('id,cognome,nome,email,email_2').eq('stato', 'attivo').order('cognome').order('nome');
     if (eF) return risposta({ errore: 'Elenco dei Fratelli non letto: ' + eF.message }, 500);
     const visti = new Set<string>(); const dest: string[] = []; let senza = 0;
-    const elenco: { id: string; nome: string; email: string; esito: string }[] = [];
+    const elenco: { id: string | null; esterno?: boolean; nome: string; email: string; esito: string }[] = [];
     for (const f of fr || []) {
       if (scelti && !scelti.has(String(f.id))) continue;
       const e1 = String(f.email || '').trim(), e2 = String(f.email_2 || '').trim();
@@ -135,7 +148,10 @@ Deno.serve(async (req) => {
       if (!visti.has(e.toLowerCase())) { visti.add(e.toLowerCase()); dest.push(e); }
       elenco.push({ id: String(f.id), nome: [f.cognome, f.nome].filter(Boolean).join(' '), email: e, esito: 'inviata' });
     }
-    if (!dest.length) return risposta({ errore: scelti ? 'Nessuno dei Fratelli scelti ha un’e-mail valida.' : 'Nessun Fratello attivo con un’e-mail valida.' }, 400);
+    // chi è già tra i Fratelli scelti non riceve due volte la stessa e-mail
+    const altri = esterni.filter((x) => !visti.has(x.email.toLowerCase()));
+    altri.forEach((x) => elenco.push({ id: null, esterno: true, nome: x.nome || x.email, email: x.email, esito: 'inviata' }));
+    if (!dest.length && !altri.length) return risposta({ errore: scelti ? 'Nessuno dei Fratelli scelti ha un’e-mail valida.' : 'Nessun Fratello attivo con un’e-mail valida.' }, 400);
 
     // 4. invio a gruppi: la casella stessa come destinatario principale, i Fratelli in copia nascosta
     const msg: Record<string, unknown> = await messaggio(oggetto, testo);
@@ -151,6 +167,16 @@ Deno.serve(async (req) => {
       try { await posta.sendMail({ from: mittente, to: utente, bcc: gruppo, messageId, ...msg }); inviati += gruppo.length; }
       catch (e) { falliti.push(...gruppo); ultimoErrore = errorePosta(e); if (inviati === 0) break; }
       if (i + GRUPPO < dest.length) await pausa(1500);
+    }
+    // altri destinatari: un'e-mail ciascuno, indirizzata direttamente a lui
+    const gruppi = Math.ceil(dest.length / GRUPPO);
+    for (let i = 0; i < altri.length; i++) {
+      if (dest.length && !inviati) break;   // la casella non sta inviando: inutile insistere
+      if (i || dest.length) await pausa(1000);
+      const x = altri[i];
+      const messageId = '<lemmi-' + idInvio + '-' + (gruppi + i + 1) + '@' + dominio + '>';
+      try { await posta.sendMail({ from: mittente, to: x.nome ? { name: x.nome, address: x.email } : x.email, messageId, ...msg }); inviati++; }
+      catch (e) { falliti.push(x.email); ultimoErrore = errorePosta(e); }
     }
     if (!inviati) return risposta({ errore: ultimoErrore || 'Invio non riuscito.' }, 502);
 

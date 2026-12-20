@@ -62,8 +62,8 @@ TABELLE.segreteria_attivita = [
 ];
 TABELLE.segreteria_eventi = [{ id: 'ev1', attivita_id: 'd2', data: isoTra(-20), tipo: 'invio', mezzo: 'PEC', descrizione: 'Inviata con il verbale delle elezioni' }];
 TABELLE.elezioni = [{ id: 'e1', anno_massonico: 2027, data_elezione: isoTra(-60) }];
-TABELLE.invii_convocazione = [{ id: 'ic2', tornata_id: null, tipo: 'comunicazione', canale: 'email_app', destinatari: 2, non_recapitati: 0, oggetto: 'Auguri di Buon Natale', testo: 'Carissimi Fratelli,\nauguri a tutti.\nFr∴ Mario Rossi\nSegretario', ricevuta: true, inviato_da_nome: 'Segretario', inviato_il: new Date().toISOString(),
-  elenco: fratelli.slice(0, 2).map((f) => ({ id: f.id, nome: f.cognome + ' ' + f.nome, email: f.email, esito: 'inviata' })) }, { id: 'ic1', tornata_id: 't0', canale: 'email_app', destinatari: 3, senza_email: 0, non_recapitati: 1, oggetto: 'Convocazione', inviato_da_nome: 'Segretario', inviato_il: new Date().toISOString(),
+TABELLE.invii_convocazione = [{ id: 'ic2', tornata_id: null, tipo: 'comunicazione', canale: 'email_app', destinatari: 3, non_recapitati: 0, oggetto: 'Auguri di Buon Natale', testo: 'Carissimi Fratelli,\nauguri a tutti.\nFr∴ Mario Rossi\nSegretario', ricevuta: true, inviato_da_nome: 'Segretario', inviato_il: new Date().toISOString(),
+  elenco: fratelli.slice(0, 2).map((f) => ({ id: f.id, nome: f.cognome + ' ' + f.nome, email: f.email, esito: 'inviata' })).concat([{ id: null, esterno: true, nome: 'Anna Bianchi', email: 'anna@esempio.it', esito: 'inviata' }]) }, { id: 'ic1', tornata_id: 't0', canale: 'email_app', destinatari: 3, senza_email: 0, non_recapitati: 1, oggetto: 'Convocazione', inviato_da_nome: 'Segretario', inviato_il: new Date().toISOString(),
   elenco: fratelli.slice(0, 3).map((f, i) => ({ id: f.id, nome: f.cognome + ' ' + f.nome, email: f.email, esito: i === 2 ? 'non_recapitata' : 'inviata' })) }];
 const NV_ORA = Date.now();   // orario fisso per le «Novità» (non cambia tra una richiesta e l'altra)
 const RPC = {
@@ -256,13 +256,21 @@ const SCHERMI = [{ nome: 'computer', viewport: { width: 1366, height: 860 } }, {
         }
         if (h === 'comunicazioni' && await pg.$('#cm-invia')) {
           await pg.fill('#cm-ogg', 'Prova');
+          // altri destinatari: un indirizzo sbagliato blocca l'invio, quelli giusti partono con i Fratelli scelti
+          await pg.fill('#cm-est', 'sbagliato@, Anna Bianchi <anna@esempio.it>');
+          if (!/Da correggere: sbagliato@/.test(await pg.textContent('#cm-est-info'))) esito.fuori.push('comunicazioni: indirizzo sbagliato non segnalato');
+          await pg.click('#cm-invia'); await pg.waitForTimeout(200);
+          if (await pg.$('.dlg [data-r="si"]')) esito.fuori.push('comunicazioni: si può inviare con un indirizzo sbagliato');
+          await pg.fill('#cm-est', 'Anna Bianchi <anna@esempio.it>; info@esempio.it, ANNA@esempio.it');
+          if (!/^Gentilissimi/.test(await pg.inputValue('#cm-txt'))) esito.fuori.push('comunicazioni: il testo iniziale non diventa neutro');
+          await pg.screenshot({ path: path.join(cartellaFoto, nome + '_altri-destinatari.png'), fullPage: true });
           const rq = pg.waitForRequest((r) => r.url().includes('/functions/v1/invia-convocazione') && r.method() === 'POST', { timeout: 5000 }).catch(() => null);
           await pg.click('#cm-invia');
           await pg.waitForSelector('.dlg [data-r="si"]', { timeout: 3000 }).catch(() => esito.fuori.push('comunicazioni: la conferma non compare'));
           if (await pg.$('.dlg [data-r="si"]')) await pg.click('.dlg [data-r="si"]');
           const r = await rq;
           const corpo = r ? JSON.parse(r.postData() || '{}') : null;
-          if (!corpo || corpo.comunicazione !== true || corpo.fratelli.length !== fratelli.length || corpo.ricevuta !== true) esito.fuori.push('comunicazioni: richiesta di invio non corretta ' + (r ? r.postData() : 'assente'));
+          if (!corpo || corpo.comunicazione !== true || corpo.fratelli.length !== fratelli.length || corpo.ricevuta !== true || JSON.stringify(corpo.esterni) !== JSON.stringify([{ nome: 'Anna Bianchi', email: 'anna@esempio.it' }, { nome: '', email: 'info@esempio.it' }])) esito.fuori.push('comunicazioni: richiesta di invio non corretta ' + (r ? r.postData() : 'assente'));
         }
         // Posta in arrivo: elenco dalla casella finta, apertura di un messaggio in cornice protetta con allegato
         if (h === 'posta') {

@@ -1,7 +1,8 @@
-/* Lemmi - Comunicazioni ai Fratelli (v0.89.0, script 64)
+/* Lemmi - Comunicazioni ai Fratelli e ad altri destinatari (v0.89.0, script 64; altri destinatari dalla v0.94.0)
  * E-mail libere, senza passare dal Calendario: oggetto e testo, Fratelli da spuntare (stessa lista delle convocazioni),
  * prova a sé stessi, invio dall'app con la casella della Loggia (funzione «invia-convocazione», sigillo in fondo),
  * ricevuta di lettura facoltativa e storico con i nomi dei Fratelli raggiunti.
+ * Altri destinatari (non Fratelli): indirizzi scritti a mano, un'e-mail separata per ciascuno; nello storico «esterno».
  * Pagina per amministratore, Venerabile e Segretario. Usa le funzioni comuni di js/convocazioni.js (L.posta). */
 (function () {
   'use strict';
@@ -12,6 +13,24 @@
   const AMMESSI = { maestro: ['maestro'], compagno: ['compagno', 'maestro'] };
   const ammesso = (f, g) => !AMMESSI[g] || !f.grado || AMMESSI[g].includes(f.grado);
   const dataOra = (ts) => { const d = new Date(ts); return d.toLocaleDateString('it-IT') + ' ' + d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); };
+
+  const MAX_ESTERNI = 20;   // come nella funzione «invia-convocazione»
+  const quanti = (n, uno, piu) => n + ' ' + (n === 1 ? uno : piu);
+  // «3 Fratelli e 1 altro destinatario»
+  const chi = (fr, est) => [fr ? quanti(fr, 'Fratello', 'Fratelli') : '', est ? quanti(est, 'altro destinatario', 'altri destinatari') : ''].filter(Boolean).join(' e ') || 'nessun destinatario';
+
+  // «a@b.it, Nome Cognome <c@d.it>» (separati da virgola, punto e virgola o a capo) -> indirizzi validi e parti sbagliate
+  function leggiEsterni(t) {
+    const ok = [], ko = [], visti = new Set();
+    String(t || '').split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean).forEach((p) => {
+      const m = p.match(/^(.*?)<([^<>]+)>$/);
+      const email = (m ? m[2] : p).trim();
+      const nome = m ? m[1].replace(/"/g, '').trim() : '';
+      if (!/^[^\s@<>()"]+@[^\s@.][^\s@]*\.[A-Za-z]{2,}$/.test(email) || (window.LemmiControlli && window.LemmiControlli.email(email).errore)) { ko.push(p); return; }
+      if (!visti.has(email.toLowerCase())) { visti.add(email.toLowerCase()); ok.push({ nome, email }); }
+    });
+    return { ok, ko };
+  }
 
   async function storico() {
     try {
@@ -25,12 +44,13 @@
     el.innerHTML = `<ul class="cm-storico">${righe.map((r) => {
       const nomi = Array.isArray(r.elenco) ? r.elenco : [];
       const ko = nomi.filter((x) => x.esito === 'non_recapitata');
+      const est = nomi.filter((x) => x.esterno && x.esito !== 'non_recapitata').length;
       const ric = r.ricevuta && r.canale === 'email_app' ? ` data-ric-invio="${esc(r.id)}"` : '';
       return `<li class="card"><details class="cv-reg"${ric}><summary><b>${esc(r.oggetto || '(senza oggetto)')}</b>${ric ? ' <span class="ric-conta" data-ric-conta></span>' : ''}
-          <div class="muted t-small">${dataOra(r.inviato_il)} · ${esc(r.inviato_da_nome || '')} · ${r.destinatari || 0} Fratelli${r.non_recapitati ? ` · <span style="color:var(--bad)">${r.non_recapitati} non recapitati</span>` : ''}${r.ricevuta ? ' · ricevuta di lettura richiesta' : ''}</div></summary>
+          <div class="muted t-small">${dataOra(r.inviato_il)} · ${esc(r.inviato_da_nome || '')} · ${esc(chi((r.destinatari || 0) - est, est))}${r.non_recapitati ? ` · <span style="color:var(--bad)">${r.non_recapitati} non recapitati</span>` : ''}${r.ricevuta ? ' · ricevuta di lettura richiesta' : ''}</div></summary>
         ${r.testo ? `<div class="cm-testo mt-8">${esc(r.testo)}</div>` : ''}
         ${ko.length ? `<div class="notice mt-8"><b>Non recapitata a:</b> ${ko.map((x) => esc(x.nome + ' (' + x.email + ')')).join(', ')}</div>` : ''}
-        ${nomi.length ? `<p class="mt-8 m-b6"><b>Inviata a</b></p><ol class="cv-reg-lista">${nomi.map((x) => `<li class="${x.esito === 'non_recapitata' ? 'ko' : ''}" data-email="${esc(String(x.email || '').toLowerCase())}">${esc(x.nome)} <span class="muted t-small">${esc(x.email)}${x.esito === 'non_recapitata' ? ' · non recapitata' : ''}</span></li>`).join('')}</ol>` : ''}
+        ${nomi.length ? `<p class="mt-8 m-b6"><b>Inviata a</b></p><ol class="cv-reg-lista">${nomi.map((x) => `<li class="${x.esito === 'non_recapitata' ? 'ko' : ''}" data-email="${esc(String(x.email || '').toLowerCase())}">${esc(x.nome)} ${x.esterno ? '<span class="badge">esterno</span> ' : ''}<span class="muted t-small">${x.esterno && x.nome === x.email ? '' : esc(x.email)}${x.esito === 'non_recapitata' ? ' · non recapitata' : ''}</span></li>`).join('')}</ol>` : ''}
       </details></li>`;
     }).join('')}</ul>`;
     if (L.ricevute) L.ricevute.decora(el);
@@ -38,7 +58,7 @@
 
   L.viste.comunicazioni = async function (v) {
     if (!L.posta || !L.posta.puo()) { v.innerHTML = '<div class="notice">Sezione riservata ad amministratore, Venerabile e Segretario.</div>'; return; }
-    v.innerHTML = `<div class="page-head"><div><h1>Comunicazioni</h1><p>E-mail ai Fratelli dalla casella della Loggia, con il sigillo in fondo · le convocazioni delle tornate si inviano dal Calendario</p></div></div>
+    v.innerHTML = `<div class="page-head"><div><h1>Comunicazioni</h1><p>E-mail ai Fratelli e ad altri destinatari dalla casella della Loggia, con il sigillo in fondo · le convocazioni delle tornate si inviano dal Calendario</p></div></div>
       <div class="card" id="cm-form">${L.attesa('Preparo i destinatari')}</div>
       <h2 class="mt-14">Comunicazioni inviate</h2>
       <div id="cm-storico" class="mt-8">${L.attesa()}</div>`;
@@ -50,13 +70,15 @@
 
     const scelti = new Set(d.con.map((x) => x.f.id));
     const f = $('#cm-form', v);
+    const FRATELLI = 'Carissimi Fratelli,\n\n\n\nVi giunga forte il TFA mio e del nostro Maestro Venerabile.\n' + firma;
+    const NEUTRO = 'Gentilissimi,\n\n\n\nCordiali saluti.\n' + firma.replace(/^Fr∴ /, '');
     f.innerHTML = `
       <div class="form-grid">
         <div class="f s12"><label for="cm-ogg">Oggetto</label><input id="cm-ogg" placeholder="Es. Auguri di Buon Natale"></div>
-        <div class="f s12"><label for="cm-txt">Testo</label><textarea id="cm-txt" rows="12">${esc('Carissimi Fratelli,\n\n\n\nVi giunga forte il TFA mio e del nostro Maestro Venerabile.\n' + firma)}</textarea></div>
+        <div class="f s12"><label for="cm-txt">Testo</label><textarea id="cm-txt" rows="12">${esc(FRATELLI)}</textarea></div>
       </div>
       <details class="card mt-8" id="cm-dest">
-        <summary><b>Destinatari</b>: <span id="cm-dest-n">${scelti.size}</span> di ${d.con.length} Fratelli con e-mail${d.senza.length ? ` <span class="muted">· ${d.senza.length} senza e-mail valida</span>` : ''}</summary>
+        <summary><b>Fratelli</b>: <span id="cm-dest-n">${scelti.size}</span> di ${d.con.length} Fratelli con e-mail${d.senza.length ? ` <span class="muted">· ${d.senza.length} senza e-mail valida</span>` : ''}</summary>
         <div class="actions mt-8" style="flex-wrap:wrap">
           <button class="btn ghost small" type="button" data-cm-scegli="tutti">Tutti</button>
           <button class="btn ghost small" type="button" data-cm-scegli="nessuno">Nessuno</button>
@@ -69,10 +91,14 @@
           <span>${esc(x.f.cognome + ' ' + x.f.nome)} <span class="muted t-small">${esc(GR[x.f.grado] || 'grado non indicato')} · ${esc(x.e)}</span></span></label>`).join('')}</div>
         ${d.senza.length ? `<div class="hint mt-8">Senza e-mail valida: ${d.senza.map((x) => `<a href="#/fratelli/${esc(x.f.id)}">${esc(x.f.cognome + ' ' + x.f.nome)}</a>`).join(', ')}</div>` : ''}
       </details>
+      <div class="f mt-8"><label for="cm-est">Altri destinatari <span class="muted t-small">(non Fratelli, facoltativo)</span></label>
+        <textarea id="cm-est" rows="2" placeholder="Es. nome@esempio.it, Mario Bianchi &lt;mario@esempio.it&gt;" autocapitalize="off" spellcheck="false"></textarea>
+        <div class="hint" id="cm-est-info"></div>
+        <button class="btn ghost small mt-8" type="button" id="cm-solo-est" hidden>Invia solo a loro (togli i Fratelli)</button></div>
       <label class="chk-riga mt-8"><input type="checkbox" id="cm-ricevuta" checked> Chiedi la ricevuta di lettura <span class="muted t-small">(le ricevute arrivano nella casella della Loggia)</span></label>
       <div class="actions mt-8" style="flex-wrap:wrap">
         <button class="btn ghost" type="button" id="cm-prova">Invia una prova a me</button>
-        <button class="btn gold" type="button" id="cm-invia" ${scelti.size ? '' : 'disabled'}>Invia ai Fratelli scelti (${scelti.size})</button>
+        <button class="btn gold" type="button" id="cm-invia" ></button>
       </div>
       <div id="cm-esito" class="mt-8"></div>`;
 
@@ -81,8 +107,14 @@
     const esito = (html, cls) => { $('#cm-esito', f).innerHTML = `<div class="${cls || 'muted'}">${html}</div>`; };
     const aggiorna = () => {
       $('#cm-dest-n', f).textContent = scelti.size;
-      $('#cm-invia', f).textContent = 'Invia ai Fratelli scelti (' + scelti.size + ')';
-      $('#cm-invia', f).disabled = !scelti.size;
+      const e = leggiEsterni($('#cm-est', f).value);
+      $('#cm-invia', f).textContent = scelti.size || e.ok.length ? 'Invia a ' + chi(scelti.size, e.ok.length) : 'Scegli almeno un destinatario';
+      $('#cm-invia', f).disabled = !scelti.size && !e.ok.length;
+      $('#cm-solo-est', f).hidden = !e.ok.length || !scelti.size;
+      $('#cm-est-info', f).innerHTML = (e.ko.length ? `<span style="color:var(--bad)">Da correggere: ${esc(e.ko.join(', '))}</span>` : 'Separa gli indirizzi con una virgola.') + ' Ognuno riceve un’e-mail separata e non vede gli altri indirizzi.';
+      // il testo iniziale, se non è stato toccato, segue i destinatari: niente formule fraterne a chi non è Fratello
+      const ta = $('#cm-txt', f);
+      if (ta.value === FRATELLI || ta.value === NEUTRO) { const n = e.ok.length ? NEUTRO : FRATELLI; if (ta.value !== n) ta.value = n; }
       f.querySelectorAll('[data-cm-id]').forEach((c) => { c.checked = scelti.has(c.dataset.cmId); });
     };
     f.querySelectorAll('[data-cm-id]').forEach((c) => c.addEventListener('change', () => {
@@ -99,6 +131,9 @@
       const q = e.target.value.trim().toLowerCase();
       f.querySelectorAll('.cm-fr').forEach((r) => { r.hidden = !!q && !r.dataset.nome.includes(q); });
     });
+    $('#cm-est', f).addEventListener('input', aggiorna);
+    $('#cm-solo-est', f).addEventListener('click', () => { scelti.clear(); aggiorna(); });
+    aggiorna();
     const controlla = () => {
       if (!ogg()) { toast('Scrivi l’oggetto della comunicazione', 'bad'); $('#cm-ogg', f).focus(); return false; }
       if (!txt().trim()) { toast('Scrivi il testo della comunicazione', 'bad'); return false; }
@@ -116,15 +151,18 @@
     $('#cm-invia', f).addEventListener('click', async (e) => {
       const b = e.currentTarget;   // va letto prima dell'attesa della conferma
       if (!controlla()) return;
-      if (!(await window.LemmiDialogo.chiedi('Inviare «' + ogg() + '» a ' + scelti.size + ' Fratelli dalla casella della Loggia?\nL’invio non si può annullare.', { ok: 'Invia' }))) return;
+      const est = leggiEsterni($('#cm-est', f).value);
+      if (est.ko.length) { toast('Correggi gli altri destinatari: ' + est.ko.join(', '), 'bad'); $('#cm-est', f).focus(); return; }
+      if (est.ok.length > MAX_ESTERNI) { toast('Al massimo ' + MAX_ESTERNI + ' altri destinatari per ogni invio', 'bad'); return; }
+      if (!(await window.LemmiDialogo.chiedi('Inviare «' + ogg() + '» a ' + chi(scelti.size, est.ok.length) + (est.ok.length ? ' (' + est.ok.map((x) => x.email).join(', ') + ')' : '') + ' dalla casella della Loggia?\nL’invio non si può annullare.', { ok: 'Invia' }))) return;
       b.disabled = true; esito('Invio in corso, attendi qualche secondo…');
       try {
-        const r = await L.posta.chiama({ azione: 'invia', comunicazione: true, oggetto: ogg(), testo: txt(), fratelli: Array.from(scelti), ricevuta: $('#cm-ricevuta', f).checked });
-        if (r.falliti && r.falliti.length) esito(`Inviata a ${r.inviati} Fratelli. <b>Non recapitata a ${r.falliti.length}</b>: ${esc(r.falliti.join(', '))}. ${esc(r.errore || '')}`, 'notice');
-        else { esito('Comunicazione inviata a ' + r.inviati + ' Fratelli.', 'notice ok-esito'); toast('Comunicazione inviata', 'ok'); $('#cm-ogg', f).value = ''; }
+        const r = await L.posta.chiama({ azione: 'invia', comunicazione: true, oggetto: ogg(), testo: txt(), fratelli: Array.from(scelti), esterni: est.ok, ricevuta: $('#cm-ricevuta', f).checked });
+        if (r.falliti && r.falliti.length) esito(`Inviata a ${quanti(r.inviati, 'destinatario', 'destinatari')}. <b>Non recapitata a ${r.falliti.length}</b>: ${esc(r.falliti.join(', '))}. ${esc(r.errore || '')}`, 'notice');
+        else { esito('Comunicazione inviata a ' + quanti(r.inviati, 'destinatario', 'destinatari') + '.', 'notice ok-esito'); toast('Comunicazione inviata', 'ok'); $('#cm-ogg', f).value = ''; $('#cm-est', f).value = ''; }
         disegnaStorico($('#cm-storico', v), await storico());
       } catch (err) { esito(esc(err.message), 'notice'); }
-      b.disabled = !scelti.size;
+      aggiorna();
     });
   };
 })();
