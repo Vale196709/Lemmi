@@ -1,9 +1,9 @@
-/* Lemmi - Posta in arrivo (v0.90.0)
- * Lettura della casella della Loggia (posta Aruba) dentro l'app, in SOLA LETTURA, tramite la funzione Edge «leggi-posta»:
+/* Lemmi - Posta in arrivo (v0.90.0; risposte e inoltri dalla v0.95.0, js/scrivi_posta.js)
+ * Lettura della casella della Loggia (posta Aruba) dentro l'app, in sola consultazione, tramite la funzione Edge «leggi-posta»:
  * cartelle con i non letti, elenco dei messaggi dal più recente a pagine, ricerca per mittente o oggetto, solo non letti,
  * apertura del messaggio (testo o HTML protetto, immagini esterne bloccate finché non si chiede di mostrarle),
- * download degli allegati, ricevute di lettura riconosciute. L'app non cancella, non sposta e non segna come letto nulla:
- * nella casella tutto resta com'era. Nessun messaggio viene salvato nel database.
+ * download degli allegati, ricevute di lettura riconosciute. L'app non cancella, non sposta e non segna come letto nulla.
+ * «Rispondi», «Rispondi a tutti» e «Inoltra» scrivono nella casella solo la copia in «Inviata» e il segno «risposto». Nessun messaggio viene salvato nel database.
  * Pagina per amministratore, Venerabile e Segretario (Segreteria › Posta in arrivo). */
 (function () {
   'use strict';
@@ -78,7 +78,7 @@
     btn.disabled = false; btn.textContent = testo;
   }
 
-  async function apriMessaggio(riga, cartella) {
+  async function apriMessaggio(riga, cartella, casella, risposto) {
     const ov = document.createElement('div');
     ov.className = 'modal-ov';
     ov.innerHTML = `<div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="pa-t">
@@ -86,7 +86,7 @@
       <div class="modal-b" id="pa-b"><div class="muted">Apro il messaggio…</div></div></div>`;
     document.body.appendChild(ov);
     const chiudi = () => { ov.remove(); document.removeEventListener('keydown', esc_); };
-    const esc_ = (e) => { if (e.key === 'Escape') chiudi(); };
+    const esc_ = (e) => { if (e.key === 'Escape') chiudi(); };   // con la finestra di risposta aperta l'Esc si ferma lì
     document.addEventListener('keydown', esc_);
     ov.addEventListener('click', (e) => { if (e.target === ov || e.target.closest('[data-chiudi]')) chiudi(); });
 
@@ -94,6 +94,7 @@
     try { m = await chiama({ azione: 'apri', cartella, uid: riga.uid }); }
     catch (e) { $('#pa-b', ov).innerHTML = `<div class="notice">${esc(e.message)}</div>`; return; }
     const b = $('#pa-b', ov);
+    const altri = [...new Set([m.da].concat(m.a || [], m.cc || []).filter((x) => x && x.email).map((x) => x.email.toLowerCase()))].filter((x) => x !== String(casella || '').toLowerCase());
     const esterne = m.html && haImmaginiEsterne(m.html);
     b.innerHTML = `
       <dl class="pa-intest">
@@ -107,7 +108,12 @@
       ${m.allegati && m.allegati.length ? `<div class="pa-allegati mt-8"><b>Allegati</b> ${m.allegati.map((a) => `<button type="button" class="btn ghost small" data-pa-all="${a.indice}" title="Scarica ${esc(a.nome)}">📎 ${esc(a.nome)} <span class="muted t-small">${esc(peso(a.dimensione))}</span></button>`).join(' ')}</div>` : ''}
       ${esterne ? '<div class="hint mt-8" id="pa-imm">Le immagini esterne sono bloccate per riservatezza. <button type="button" class="btn ghost small" id="pa-mostra">Mostra immagini</button></div>' : ''}
       <div id="pa-corpo" class="mt-8"></div>
-      <p class="muted t-small mt-8">Sola lettura: il messaggio resta nella casella com’era. Per rispondere usa Comunicazioni o la webmail di Aruba.</p>`;
+      <div class="actions mt-8" style="flex-wrap:wrap">
+        <button class="btn gold" type="button" data-pa-scrivi="rispondi">Rispondi</button>
+        ${altri.length > 1 ? '<button class="btn ghost" type="button" data-pa-scrivi="tutti">Rispondi a tutti</button>' : ''}
+        <button class="btn ghost" type="button" data-pa-scrivi="inoltra">Inoltra</button>
+      </div>`;
+    b.querySelectorAll('[data-pa-scrivi]').forEach((x) => x.addEventListener('click', () => L.scriviPosta.apri(m, x.dataset.paScrivi, casella, () => { if (x.dataset.paScrivi !== 'inoltra') risposto(); chiudi(); })));
     const corpo = $('#pa-corpo', b);
     if (m.html) corpo.appendChild(cornice(m.html, false));
     else corpo.innerHTML = `<div class="pa-testo">${esc(m.testo || '(messaggio senza testo)')}</div>`;
@@ -128,7 +134,7 @@
       <thead><tr><th>Da</th><th>Oggetto</th><th>Data</th></tr></thead>
       <tbody>${r.messaggi.map((m) => `<tr class="pa-riga${m.letto ? '' : ' pa-nuovo'}" data-pa-uid="${m.uid}" tabindex="0" title="Apri il messaggio">
         <td class="pa-da">${esc(chi(m.da))}</td>
-        <td class="pa-ogg">${m.letto ? '' : '<span class="pa-pallino" aria-label="non letto"></span>'}${esc(m.oggetto || '(senza oggetto)')}${m.allegati ? ' <span title="Con allegati">📎</span>' : ''}${m.ricevuta ? ' <span class="badge info">ricevuta di lettura</span>' : ''}</td>
+        <td class="pa-ogg">${m.letto ? '' : '<span class="pa-pallino" aria-label="non letto"></span>'}${esc(m.oggetto || '(senza oggetto)')}${m.risposto ? ' <span class="badge" title="Hai già risposto">↩ risposto</span>' : ''}${m.allegati ? ' <span title="Con allegati">📎</span>' : ''}${m.ricevuta ? ' <span class="badge info">ricevuta di lettura</span>' : ''}</td>
         <td class="pa-data" data-sort="${esc(m.data || '')}">${esc(dataOra(m.data))}</td></tr>`).join('')}</tbody></table></div>
       <div class="actions mt-8 pa-pagine">
         <button class="btn ghost small" type="button" data-pa-pag="-1" ${r.pagina <= 1 ? 'disabled' : ''}>‹ Più recenti</button>
@@ -139,8 +145,8 @@
 
   L.viste.posta = async function (v) {
     if (!puo()) { v.innerHTML = '<div class="notice">Sezione riservata ad amministratore, Venerabile e Segretario.</div>'; return; }
-    v.innerHTML = `<div class="page-head"><div><h1>Posta in arrivo</h1><p id="pa-sotto">Casella della Loggia in sola lettura · l’app non cancella, non sposta e non segna come letto nessun messaggio</p></div>
-        <div class="actions"><a class="btn ghost" href="#/comunicazioni">Scrivi ai Fratelli</a></div></div>
+    v.innerHTML = `<div class="page-head"><div><h1>Posta in arrivo</h1><p id="pa-sotto">Casella della Loggia · l’app non cancella, non sposta e non segna come letto nessun messaggio</p></div>
+        <div class="actions"><a class="btn ghost" href="#/comunicazioni">Nuova e-mail</a></div></div>
       <div class="card">
         <form class="actions pa-barra" id="pa-barra" style="flex-wrap:wrap">
           <select id="pa-cartella" aria-label="Cartella" style="max-width:240px"><option value="INBOX">Posta in arrivo</option></select>
@@ -160,7 +166,7 @@
         ultimo = await chiama({ azione: 'elenco', cartella: sessione.cartella, pagina: sessione.pagina, cerca: sessione.cerca, non_letti: sessione.nonLetti });
         if (ultimo.pagina > ultimo.pagine && sessione.pagina > 1) { sessione.pagina = ultimo.pagine; return carica(); }
         disegnaElenco(el, ultimo);
-        if (ultimo.casella) $('#pa-sotto', v).textContent = ultimo.casella + ' · sola lettura: l’app non cancella, non sposta e non segna come letto nessun messaggio';
+        if (ultimo.casella) $('#pa-sotto', v).textContent = ultimo.casella + ' · l’app non cancella, non sposta e non segna come letto nessun messaggio';
       } catch (e) { el.innerHTML = `<div class="notice">${esc(e.message)}</div>`; }
     }
     async function cartelle() {
@@ -183,7 +189,7 @@
       const p = e.target.closest('[data-pa-pag]');
       if (p) { sessione.pagina = Math.max(1, sessione.pagina + Number(p.dataset.paPag)); carica(); return; }
       const r = e.target.closest('[data-pa-uid]');
-      if (r && ultimo) { const m = ultimo.messaggi.find((x) => String(x.uid) === r.dataset.paUid); if (m) apriMessaggio(m, ultimo.cartella); }
+      if (r && ultimo) { const m = ultimo.messaggi.find((x) => String(x.uid) === r.dataset.paUid); if (m) apriMessaggio(m, ultimo.cartella, ultimo.casella, () => { m.risposto = true; disegnaElenco(el, ultimo); }); }
     });
     el.addEventListener('keydown', (e) => {
       const r = e.target.closest && e.target.closest('[data-pa-uid]');

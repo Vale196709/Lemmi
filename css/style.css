@@ -1231,3 +1231,7 @@ details.menu-az .menu-pop button.pericolo { color: var(--bad); }
   .tab-fratelli td .badge { padding: 2px 9px; font-size: .72rem; }
   .tab-fratelli tbody tr:last-child td { border-bottom: 0; }
 }
+
+/* allegati da spedire (Comunicazioni, Rispondi, Inoltra) */
+.sp-togli { border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; padding: 4px 6px; margin: -4px -6px -4px 2px; border-radius: 6px; }
+.sp-togli:hover { background: var(--hover); }

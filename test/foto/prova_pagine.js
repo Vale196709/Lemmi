@@ -107,6 +107,7 @@ function rispostaSupabase(route, ruolo) {
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
   if (url.pathname.startsWith('/auth/v1/')) return json(utente);
   if (url.pathname === '/functions/v1/leggi-posta') return json(postaFinta(JSON.parse(req.postData() || '{}')));
+  if (url.pathname === '/functions/v1/rispondi-posta') return json({ ok: true, inviati: 2, falliti: [], avvisi: [] });
   if (url.pathname.startsWith('/functions/v1/')) return json({});
   if (url.pathname.startsWith('/storage/v1/')) return json([]);
   const m = /^\/rest\/v1\/(rpc\/)?([a-z_0-9]+)/.exec(url.pathname);
@@ -135,7 +136,7 @@ function rispostaSupabase(route, ruolo) {
 function postaFinta(b) {
   const msg = [
     { uid: 12, oggetto: 'Letto: Convocazione tornata del 15/12/2026', data: '2026-12-11T08:00:00Z', da: { nome: 'Bianchi Luca', email: 'luca@esempio.it' }, a: [], letto: false, risposto: false, allegati: false, ricevuta: true, dimensione: 900 },
-    { uid: 11, oggetto: 'Tavola per la tornata di lunedì con un oggetto molto lungo che non deve allargare la tabella', data: '2026-12-10T09:30:00Z', da: { nome: 'Rossi Mario', email: 'mario@esempio.it' }, a: [], letto: true, risposto: false, allegati: true, ricevuta: false, dimensione: 250000 },
+    { uid: 11, oggetto: 'Tavola per la tornata di lunedì con un oggetto molto lungo che non deve allargare la tabella', data: '2026-12-10T09:30:00Z', da: { nome: 'Rossi Mario', email: 'mario@esempio.it' }, a: [{ nome: '', email: 'lazio.812@esempio.it' }, { nome: 'Verdi, Gino', email: 'gino@esempio.it' }], letto: true, risposto: false, allegati: true, ricevuta: false, dimensione: 250000 },
   ];
   if (b.azione === 'cartelle') return { ok: true, casella: 'lazio.812@esempio.it', cartelle: [{ percorso: 'INBOX', nome: 'INBOX', speciale: '\\Inbox', totale: 2, non_letti: 1 }, { percorso: 'Inviata', nome: 'Inviata', speciale: '\\Sent', totale: 0, non_letti: 0 }] };
   if (b.azione === 'elenco') return { ok: true, casella: 'lazio.812@esempio.it', cartella: 'INBOX', totale: 2, pagina: 1, per_pagina: 25, pagine: 1, messaggi: msg };
@@ -263,6 +264,10 @@ const SCHERMI = [{ nome: 'computer', viewport: { width: 1366, height: 860 } }, {
           if (await pg.$('.dlg [data-r="si"]')) esito.fuori.push('comunicazioni: si può inviare con un indirizzo sbagliato');
           await pg.fill('#cm-est', 'Anna Bianchi <anna@esempio.it>; info@esempio.it, ANNA@esempio.it');
           if (!/^Gentilissimi/.test(await pg.inputValue('#cm-txt'))) esito.fuori.push('comunicazioni: il testo iniziale non diventa neutro');
+          await pg.setInputFiles('#cm-file', [{ name: 'circolare.pdf', mimeType: 'application/pdf', buffer: Buffer.from('ciao') }, { name: 'grande.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(6 * 1048576, 1) }]);
+          await pg.click('#cm-invia'); await pg.waitForTimeout(200);
+          if (await pg.$('.dlg [data-r="si"]')) esito.fuori.push('comunicazioni: si può inviare con allegati oltre 5 MB');
+          await pg.click('#cm-all [data-al-togli="1"]');
           await pg.screenshot({ path: path.join(cartellaFoto, nome + '_altri-destinatari.png'), fullPage: true });
           const rq = pg.waitForRequest((r) => r.url().includes('/functions/v1/invia-convocazione') && r.method() === 'POST', { timeout: 5000 }).catch(() => null);
           await pg.click('#cm-invia');
@@ -270,7 +275,7 @@ const SCHERMI = [{ nome: 'computer', viewport: { width: 1366, height: 860 } }, {
           if (await pg.$('.dlg [data-r="si"]')) await pg.click('.dlg [data-r="si"]');
           const r = await rq;
           const corpo = r ? JSON.parse(r.postData() || '{}') : null;
-          if (!corpo || corpo.comunicazione !== true || corpo.fratelli.length !== fratelli.length || corpo.ricevuta !== true || JSON.stringify(corpo.esterni) !== JSON.stringify([{ nome: 'Anna Bianchi', email: 'anna@esempio.it' }, { nome: '', email: 'info@esempio.it' }])) esito.fuori.push('comunicazioni: richiesta di invio non corretta ' + (r ? r.postData() : 'assente'));
+          if (!corpo || corpo.comunicazione !== true || corpo.fratelli.length !== fratelli.length || corpo.ricevuta !== true || JSON.stringify(corpo.allegati) !== JSON.stringify([{ nome: 'circolare.pdf', tipo: 'application/pdf', base64: 'Y2lhbw==' }]) || JSON.stringify(corpo.esterni) !== JSON.stringify([{ nome: 'Anna Bianchi', email: 'anna@esempio.it' }, { nome: '', email: 'info@esempio.it' }])) esito.fuori.push('comunicazioni: richiesta di invio non corretta ' + (r ? r.postData() : 'assente'));
         }
         // Posta in arrivo: elenco dalla casella finta, apertura di un messaggio in cornice protetta con allegato
         if (h === 'posta') {
@@ -283,6 +288,32 @@ const SCHERMI = [{ nome: 'computer', viewport: { width: 1366, height: 860 } }, {
             const c = await pg.evaluate(() => { const f = document.querySelector('.pa-cornice'); return f ? [f.getAttribute('sandbox'), /img-src data:"/.test(f.srcdoc), !!document.querySelector('[data-pa-all]'), !!document.querySelector('#pa-mostra')] : null; });
             if (!c || /allow-scripts|allow-same-origin/.test(c[0]) || !c[1] || !c[2] || !c[3]) esito.fuori.push('posta in arrivo: cornice, allegati o blocco delle immagini non corretti ' + JSON.stringify(c));
             await pg.screenshot({ path: path.join(cartellaFoto, nome + '_messaggio.png') });
+            // Rispondi a tutti: destinatari pronti, conferma prima di chiudere, invio con allegato e originale citato
+            await pg.click('[data-pa-scrivi="tutti"]');
+            await pg.waitForFunction(() => document.querySelector('#sp-txt') && document.querySelector('#sp-txt').value, null, { timeout: 4000 }).catch(() => esito.fuori.push('risposta: il testo iniziale non compare'));
+            const s = await pg.evaluate(() => ['#sp-a', '#sp-cc', '#sp-ogg'].map((x) => document.querySelector(x).value));
+            if (s[0] !== 'Rossi Mario <mario@esempio.it>' || s[1] !== 'Verdi Gino <gino@esempio.it>' || !/^Re: Tavola/.test(s[2])) esito.fuori.push('risposta: campi iniziali non corretti ' + JSON.stringify(s));
+            await pg.fill('#sp-txt', 'Grazie della tavola.');
+            await pg.setInputFiles('#sp-file', { name: 'verbale.pdf', mimeType: 'application/pdf', buffer: Buffer.from('ciao') });
+            await pg.screenshot({ path: path.join(cartellaFoto, nome + '_rispondi.png') });
+            await pg.keyboard.press('Escape'); await pg.waitForTimeout(150);
+            if (!(await pg.$('.dlg [data-r="no"]'))) esito.fuori.push('risposta: si chiude con Esc senza chiedere conferma');
+            else { await pg.keyboard.press('Escape'); await pg.waitForTimeout(150); }
+            if (!(await pg.$('#sp-invia')) || await pg.$('.dlg')) esito.fuori.push('risposta: Esc sulla conferma non torna al testo');
+            const rq = pg.waitForRequest((r) => r.url().includes('/functions/v1/rispondi-posta') && r.method() === 'POST', { timeout: 5000 }).catch(() => null);
+            await pg.click('#sp-invia'); await pg.waitForSelector('.dlg [data-r="si"]', { timeout: 3000 });
+            await pg.click('.dlg [data-r="si"]');
+            const r = await rq, corpo = r ? JSON.parse(r.postData() || '{}') : {};
+            if (corpo.modo !== 'rispondi' || corpo.uid !== 11 || corpo.cartella !== 'INBOX' || corpo.cita !== true || corpo.a.length !== 1 || corpo.cc.length !== 1 || corpo.allegati.length !== 1 || corpo.allegati[0].base64 !== 'Y2lhbw==') esito.fuori.push('risposta: richiesta di invio non corretta ' + JSON.stringify(corpo));
+            await pg.waitForTimeout(400);
+            if (await pg.$('.modal') || !/risposto/.test(await pg.textContent('[data-pa-uid="11"]'))) esito.fuori.push('risposta: dopo l’invio le finestre restano aperte o manca «risposto»');
+            // Inoltra: nessun destinatario, allegato originale già spuntato
+            await pg.click('[data-pa-uid="11"]'); await pg.waitForSelector('[data-pa-scrivi="inoltra"]', { timeout: 4000 });
+            await pg.click('[data-pa-scrivi="inoltra"]'); await pg.waitForTimeout(300);
+            const n2 = await pg.evaluate(() => [document.querySelector('#sp-a').value, document.querySelectorAll('[data-sp-orig]:checked').length, document.querySelector('#sp-ogg').value.slice(0, 5)]);
+            if (n2[0] !== '' || n2[1] !== 1 || n2[2] !== 'Fwd: ') esito.fuori.push('inoltro: campi iniziali non corretti ' + JSON.stringify(n2));
+            await pg.screenshot({ path: path.join(cartellaFoto, nome + '_inoltra.png') });
+            await pg.click('[data-sp-chiudi]'); await pg.waitForTimeout(150);
             await pg.click('.modal [data-chiudi]');
           }
         }

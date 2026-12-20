@@ -3822,12 +3822,13 @@ create table if not exists public.invii_convocazione (
   oggetto text,
   testo text,
   ricevuta boolean not null default false,
+  allegati jsonb,
   inviato_da uuid default auth.uid(),
   inviato_da_nome text,
   inviato_il timestamp with time zone not null default now(),
   constraint invii_convocazione_pkey primary key (id),
   constraint invii_convocazione_canale_check check (canale in ('email', 'email_app', 'whatsapp')),
-  constraint invii_convocazione_tipo_check check (tipo in ('convocazione', 'comunicazione'))
+  constraint invii_convocazione_tipo_check check (tipo in ('convocazione', 'comunicazione', 'risposta', 'inoltro'))
 );
 create index if not exists invii_convocazione_tipo_idx on public.invii_convocazione (tipo, inviato_il desc);
 create index if not exists invii_convocazione_tornata_idx on public.invii_convocazione (tornata_id);

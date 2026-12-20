@@ -17,8 +17,11 @@
 //          ricevute di lettura, che così si abbinano al registro (funzione leggi-posta, azione "ricevute", script 66).
 // v0.94.0: le comunicazioni possono andare anche ad altri destinatari, non Fratelli ("esterni": [{nome, email}]):
 //          un'e-mail separata per ciascuno, così nessuno vede gli indirizzi degli altri; nel registro hanno "esterno": true.
+// v0.95.0: allegati nelle comunicazioni ("allegati": [{nome, tipo, base64}], al massimo 5 MB in totale); nel registro
+//          restano solo i nomi dei file (colonna "allegati", script 68).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import nodemailer from 'npm:nodemailer@6.9.16';
+import MailComposer from 'npm:nodemailer@6.9.16/lib/mail-composer/index.js';
 import { Buffer } from 'node:buffer';
 
 const CORS = {
@@ -32,6 +35,15 @@ const risposta = (dati: unknown, stato = 200) =>
   new Response(JSON.stringify(dati), { status: stato, headers: { ...CORS, 'Content-Type': 'application/json' } });
 const emailValida = (e: string) => /^[^\s@,;<>()"]+@[^\s@.][^\s@]*\.[A-Za-z]{2,}$/.test(e) && !/\.\./.test(e.split('@')[1] || '');
 const MAX_ESTERNI = 20;   // altri destinatari per ogni comunicazione
+const MAX_ALLEGATI = 5 * 1024 * 1024;          // peso totale degli allegati di una comunicazione
+const MAX_TRAFFICO = 80 * 1024 * 1024;         // allegati x numero di e-mail: oltre, la funzione rischia di fermarsi a metà
+const nomeFile = (x: unknown) => String(x ?? '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 180).replace(/[\\/:*?"<>|]/g, '_') || 'allegato';
+type File_ = { filename: string; contentType: string; content: Buffer };
+function leggiAllegati(l: unknown): File_[] {
+  return (Array.isArray(l) ? l : []).slice(0, 50).map((x) => ({ filename: nomeFile(x?.nome),
+    contentType: /^[\w.+-]+\/[\w.+-]+$/.test(String(x?.tipo || '')) ? String(x.tipo) : 'application/octet-stream',
+    content: Buffer.from(String(x?.base64 || ''), 'base64') }));
+}
 const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // sigillo della Loggia in fondo all'e-mail (immagine incorporata, non un link esterno da sbloccare)
@@ -101,11 +113,19 @@ Deno.serve(async (req) => {
     const testo = String(b.testo || '').slice(0, 20000);
     if (!oggetto || !testo.trim()) return risposta({ errore: 'Oggetto e testo sono obbligatori.' }, 400);
 
+    // allegati: solo per le comunicazioni (e la loro prova)
+    const allegati = b.comunicazione === true ? leggiAllegati(b.allegati) : [];
+    const vuoto = allegati.find((x) => !x.content.length);
+    if (vuoto) return risposta({ errore: 'Il file «' + vuoto.filename + '» è vuoto o non è stato letto: toglilo e riprova.' }, 400);
+    const pesoAllegati = allegati.reduce((s, x) => s + x.content.length, 0);
+    if (pesoAllegati > MAX_ALLEGATI) return risposta({ errore: 'Allegati troppo pesanti: il massimo è 5 MB in totale.' }, 413);
+
     if (azione === 'prova') {
       const a = (u.user.email || '').trim();
       if (!emailValida(a)) return risposta({ errore: 'Il tuo utente non ha un’e-mail valida a cui mandare la prova.' }, 400);
       const prova: Record<string, unknown> = await messaggio('[PROVA] ' + oggetto, testo);
       if (b.ricevuta === true) prova.headers = { 'Disposition-Notification-To': utente, 'Return-Receipt-To': utente };
+      prova.attachments = [...allegati, ...(prova.attachments as unknown[])];
       try { await posta.sendMail({ from: mittente, to: a, ...prova }); }
       catch (e) { return risposta({ errore: errorePosta(e) }, 502); }
       return risposta({ ok: true, a });
@@ -160,11 +180,29 @@ Deno.serve(async (req) => {
     // identificativo dell'invio nel Message-ID: le ricevute di lettura lo riportano e si abbinano al registro (script 66)
     const idInvio = crypto.randomUUID();
     const dominio = (utente.split('@')[1] || 'lemmi.app').toLowerCase();
+    // con allegati il messaggio si prepara una volta sola e per ogni e-mail cambiano solo destinatario e identificativo
+    let testa = '', corpo: Buffer | null = null;
+    const SEGNA_A = 'segnaposto@lemmi.invalid', SEGNA_ID = '<lemmi-segnaposto@lemmi.invalid>';
+    if (allegati.length) {
+      const nInvii = Math.ceil(dest.length / GRUPPO) + altri.length;
+      if (pesoAllegati * nInvii > MAX_TRAFFICO) return risposta({ errore: 'Allegati troppo pesanti per così tanti destinatari: riducili oppure dividi l’invio in due.' }, 413);
+      const intero: Buffer = await new Promise((ok, ko) => new MailComposer({ from: mittente, to: SEGNA_A, messageId: SEGNA_ID, ...msg, attachments: [...allegati, ...(msg.attachments as unknown[])] })
+        .compile().build((e: Error | null, m: Buffer) => (e ? ko(e) : ok(m))));
+      const fine = intero.indexOf('\r\n\r\n');
+      testa = intero.subarray(0, fine).toString('latin1'); corpo = intero.subarray(fine);
+      if (!testa.includes(SEGNA_A) || !testa.includes(SEGNA_ID)) return risposta({ errore: 'Messaggio con allegati non preparato: nessuna e-mail inviata.' }, 500);
+    }
+    const spedisci = (a: string | { name: string; address: string }, bcc: string[], messageId: string) => {
+      if (!corpo) return posta.sendMail({ from: mittente, to: a, ...(bcc.length ? { bcc } : {}), messageId, ...msg });
+      const ind = typeof a === 'string' ? a : a.address;
+      const raw = Buffer.concat([Buffer.from(testa.replace(SEGNA_A, () => ind).replace(SEGNA_ID, () => messageId), 'latin1'), corpo]);
+      return posta.sendMail({ envelope: { from: utente, to: [ind, ...bcc] }, raw });
+    };
     let inviati = 0; const falliti: string[] = []; let ultimoErrore = '';
     for (let i = 0; i < dest.length; i += GRUPPO) {
       const gruppo = dest.slice(i, i + GRUPPO);
       const messageId = '<lemmi-' + idInvio + '-' + (i / GRUPPO + 1) + '@' + dominio + '>';
-      try { await posta.sendMail({ from: mittente, to: utente, bcc: gruppo, messageId, ...msg }); inviati += gruppo.length; }
+      try { await spedisci(utente, gruppo, messageId); inviati += gruppo.length; }
       catch (e) { falliti.push(...gruppo); ultimoErrore = errorePosta(e); if (inviati === 0) break; }
       if (i + GRUPPO < dest.length) await pausa(1500);
     }
@@ -175,7 +213,7 @@ Deno.serve(async (req) => {
       if (i || dest.length) await pausa(1000);
       const x = altri[i];
       const messageId = '<lemmi-' + idInvio + '-' + (gruppi + i + 1) + '@' + dominio + '>';
-      try { await posta.sendMail({ from: mittente, to: x.nome ? { name: x.nome, address: x.email } : x.email, messageId, ...msg }); inviati++; }
+      try { await spedisci(x.nome ? { name: x.nome, address: x.email } : x.email, [], messageId); inviati++; }
       catch (e) { falliti.push(x.email); ultimoErrore = errorePosta(e); }
     }
     if (!inviati) return risposta({ errore: ultimoErrore || 'Invio non riuscito.' }, 502);
@@ -185,7 +223,7 @@ Deno.serve(async (req) => {
     elenco.forEach((x) => { if (nonRecapitati.has(x.email.toLowerCase())) x.esito = 'non_recapitata'; });
     const meta = u.user.user_metadata || {};
     const riga = { id: idInvio, tornata_id: t ? t.id : null, tipo: comunicazione ? 'comunicazione' : 'convocazione', canale: 'email_app', destinatari: inviati, senza_email: senza,
-      non_recapitati: falliti.length, elenco, oggetto, testo, ricevuta, inviato_da: u.user.id, inviato_da_nome: String(meta.nome_visualizzato || u.user.email || '') };
+      non_recapitati: falliti.length, elenco, oggetto, testo, ricevuta, ...(allegati.length ? { allegati: allegati.map((x) => ({ nome: x.filename, dimensione: x.content.length })) } : {}), inviato_da: u.user.id, inviato_da_nome: String(meta.nome_visualizzato || u.user.email || '') };
     const { error: eReg } = await admin.from('invii_convocazione').insert(riga);
     if (eReg && comunicazione) console.error('registro comunicazioni: ' + eReg.message);
     if (eReg && !comunicazione) {   // script 64 non ancora eseguito: si registra almeno la convocazione

@@ -1,9 +1,10 @@
 /* Lemmi - versione dell'app. DA AGGIORNARE a ogni aggiornamento: numero, data e una riga in "storia".
  * Compare in fondo al menu laterale (per tutti) e in Info di sistema > Stato del sistema (amministratore). */
 window.LEMMI_VERSIONE = {
-  numero: '0.94.0',
+  numero: '0.95.0',
   data: '2026-12-20',               // data dell'ultimo aggiornamento (aaaa-mm-gg)
   storia: [
+    { n: '0.95.0', data: '2026-12-20', t: 'Posta in arrivo: «Rispondi», «Rispondi a tutti» e «Inoltra» dalla casella della Loggia, con A, Cc, Ccn, messaggio originale citato e allegati fino a 10 MB; la copia finisce in «Inviata» e l’originale risulta «risposto». Comunicazioni: allegati fino a 5 MB; nello storico anche risposte, inoltri e nomi dei file. Funzione rispondi-posta e script SQL 68' },
     { n: '0.94.0', data: '2026-12-20', t: 'Comunicazioni: campo «Altri destinatari» per scrivere anche a chi non è Fratello, da solo o insieme ai Fratelli scelti (fino a 20 indirizzi per invio, controllati prima di partire). Ognuno riceve un’e-mail separata e non vede gli altri indirizzi; testo iniziale neutro; nello storico sono segnati «esterno». Nessuno script SQL' },
     { n: '0.93.0', data: '2026-12-17', t: 'Biblioteca: sotto il titolo, su un’unica riga, nome del file, chi l’ha caricato e quando (data e ora); si può cercare anche per chi ha caricato. Script SQL 67' },
     { n: '0.92.3', data: '2026-12-15', t: 'Fratelli sul computer: righe più basse, tutta la riga apre la scheda, intestazione della tabella sempre visibile scorrendo' },
